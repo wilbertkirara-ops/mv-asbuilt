@@ -4,7 +4,7 @@
    insulators, equipment, stays, earthing, foundation, observations, one photo) is recorded here and
    linked to the DGPS point ID. No project data is built in: lines and support descriptions belong to each project. */
 'use strict';
-var BUILD = '2026-12-01-mv7', APP_NAME = 'WK MV As-Built', KEY = 'wkmv.v1';
+var BUILD = '2026-12-01-mv7b', APP_NAME = 'WK MV As-Built', KEY = 'wkmv.v1';
 
 /* ===================================================================== lists */
 var CATS = [

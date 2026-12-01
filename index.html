@@ -385,6 +385,28 @@
       <div class="ch">Lines <button class="act" id="btnNewLine2" style="margin-left:auto;width:auto;padding:6px 12px;font-size:12.5px">＋ New line</button></div>
       <div class="pad" id="linesList"></div>
     </div>
+    <div class="card flush" id="synccard">
+      <div class="ch">☁ Google Drive sync</div>
+      <div class="pad">
+        <p class="note" style="margin:0 0 8px">Every saved structure goes to your Google Drive by itself when the phone has internet: staking sheet (same columns as the CSV), Google Earth file with all fields and photos, one stamped photo per structure, and a restore file. Nothing is lost offline: it waits on the phone.</p>
+        <div class="field"><label for="s_url">Web app link of the sync script <em>(…/exec)</em></label><input id="s_url" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec"></div>
+        <div class="field"><label for="s_key">Sync key <em>only if set in the script</em></label><input id="s_key" autocomplete="off"></div>
+        <label style="display:flex;align-items:center;gap:10px;font-size:13px;font-weight:600;margin:0 0 10px"><input type="checkbox" id="s_auto" style="width:18px;height:18px"> Sync automatically after each save</label>
+        <div class="btn-row"><button class="act ghost" id="s_test">Test the link</button><button class="act" id="s_now">☁ Sync now</button></div>
+        <p class="note" id="s_stat" style="margin:8px 0 0"></p>
+        <p class="note synclinks" style="margin:4px 0 0"></p>
+        <details class="sub" style="margin-top:10px"><summary>One-time setup (supervisor, on a computer)</summary>
+          <ol class="note" style="padding-left:18px;margin:8px 0">
+            <li>Open <b>script.google.com</b> with the Google account that must receive the data → <b>New project</b>.</li>
+            <li>Delete the sample code and paste the WK script (button below). Save.</li>
+            <li><b>Deploy → New deployment → Web app</b>, Execute as: <b>Me</b>, Who has access: <b>Anyone</b> → Deploy → Authorize.</li>
+            <li>Copy the <b>Web app URL</b> (ends with /exec), paste it above, tap <b>Test the link</b>.</li>
+            <li>Tap <b>Send setup link</b> and send it on WhatsApp to each surveyor: opening it connects his phone.</li>
+          </ol>
+          <div class="btn-row"><button class="act ghost" id="s_copy">Copy the WK script</button><button class="act ghost" id="s_share">Send setup link</button></div>
+        </details>
+      </div>
+    </div>
     <div class="card flush">
       <div class="ch">Support descriptions <em style="text-transform:none;letter-spacing:0;font-weight:600;color:var(--muted)">(as in the BOQ / design file)</em></div>
       <div class="pad">
@@ -410,7 +432,9 @@
       <div class="pad exgrid">
         <div class="field" style="margin:0"><label for="exScope">What to export</label>
           <select id="exScope"><option value="new">Not yet exported</option><option value="all">Everything on this phone</option><option value="line">Only the current line</option></select></div>
-        <button class="exbtn main" id="ex_pkg"><span class="ex-ic" style="background:rgba(255,255,255,.18)">ZIP</span><span><b>Complete package</b><small>Staking CSV (quantities) + stamped photos + Google Earth + backup</small></span></button>
+        <button class="exbtn main" id="ex_sync" style="background:#15803d"><span class="ex-ic" style="background:rgba(255,255,255,.2)">DRIVE</span><span><b>Sync to Google Drive</b><small>Sheet + Google Earth + photos + restore file, in your Drive</small></span></button>
+        <div class="note" id="syncinfo" style="margin:0"></div><p class="note" id="syncstat" style="margin:0"></p><p class="note synclinks" style="margin:0"></p>
+        <button class="exbtn" id="ex_pkg"><span class="ex-ic" style="background:#0f766e">ZIP</span><span><b>Complete package</b><small>Staking CSV (quantities) + stamped photos + Google Earth + backup</small></span></button>
         <button class="exbtn" id="ex_send"><span class="ex-ic" style="background:#0f172a">SEND</span><span><b>Send file for the supervisor</b><small>Small file with all structures, no photos (.wkmv.json) — WhatsApp it every evening</small></span></button>
         <button class="exbtn" id="ex_kmz"><span class="ex-ic" style="background:#0369a1">KMZ</span><span><b>Google Earth</b><small>All structures on this phone: every staking-table field + the photo</small></span></button>
         <button class="exbtn" id="ex_csv"><span class="ex-ic" style="background:#d97706">CSV</span><span><b>Staking CSV only</b><small>One row per structure, by line and number</small></span></button>
@@ -457,7 +481,7 @@
         <li><b>Type</b>: what you see on the pole (intermediate on pin / post insulators, strain on disc insulators, T-off, terminal, transformer, link). <b>No angle to estimate</b>: the office computes it from the DGPS points.</li>
         <li><b>Support</b>: tap the description from the BOQ list; material, height, class and number of poles fill in by themselves. Then check <b>Pole</b>, <b>Head</b> (cross-arm, insulators, equipment) and <b>Stays</b>.</li>
         <li><b>Photo</b>: one photo of the whole structure (pole, head and stays in the frame). <b>Save</b>.</li>
-        <li>Every evening: <b>Check</b> (fix the red items), then <b>Export → Send file</b> on WhatsApp, and the <b>Complete package</b> with Wi-Fi.</li>
+        <li>Every evening: <b>Check</b> (fix the red items). With Google Drive connected, the data is already in the Drive (☁ ✓ at the bottom); otherwise <b>Export → Send file</b> on WhatsApp, and the <b>Complete package</b> with Wi-Fi.</li>
       </ol>
     </div>
     <div class="card guide">
@@ -480,7 +504,7 @@
 </div>
 <div class="credit">WK MV As-Built · created by <img class="au" src="author.png" alt=""><b>Eng. Wilbert KIRARA</b> · Expert Surveyor in Electrical Power Lines</div>
 
-<div class="savebar"><div class="in"><div class="st" id="savestate" style="color:var(--good)">✓ saved on phone</div><button class="act ghost hidden" id="btn_cancel" style="flex:0 0 auto;width:auto;padding:13px 12px">Cancel edit</button><button class="act" id="btn_save">💾 Save structure</button></div></div>
+<div class="savebar"><div class="in"><div class="st"><div id="savestate" style="color:var(--good)">✓ saved on phone</div><div id="syncpill"></div></div><button class="act ghost hidden" id="btn_cancel" style="flex:0 0 auto;width:auto;padding:13px 12px">Cancel edit</button><button class="act" id="btn_save">💾 Save structure</button></div></div>
 <div class="toast" id="toast"></div>
 
 <script src="leaflet/leaflet.js"></script>

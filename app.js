@@ -4,7 +4,7 @@
    insulators, equipment, stays, earthing, foundation, observations, one photo) is recorded here and
    linked to the DGPS point ID. No project data is built in: lines and support descriptions belong to each project. */
 'use strict';
-var BUILD = '2026-12-01-mv5', APP_NAME = 'WK MV As-Built', KEY = 'wkmv.v1';
+var BUILD = '2026-12-01-mv6', APP_NAME = 'WK MV As-Built', KEY = 'wkmv.v1';
 
 /* ===================================================================== lists */
 var CATS = [
@@ -92,7 +92,7 @@ function tileGet(k) { return idbDo('tiles', 'readonly', function (s) { return s.
 function tileCount() { return idbDo('tiles', 'readonly', function (s) { return s.count(); }).catch(function () { return 0; }); }
 function tileClear() { return idbDo('tiles', 'readwrite', function (s) { return s.clear(); }).catch(function () {}); }
 
-var S = {agent: {name: '', tel: ''}, project: {name: '', district: '', client: '', contractor: '', catalog: DEFAULT_CATALOG.slice()}, lines: [], curLine: null, records: [], lastDgps: '', carry: {}, draft: null};
+var S = {sync: {url: '', key: '', auto: true, del: [], trash: [], last: null, sheet: '', folder: ''}, agent: {name: '', tel: ''}, project: {name: '', district: '', client: '', contractor: '', catalog: DEFAULT_CATALOG.slice()}, lines: [], curLine: null, records: [], lastDgps: '', carry: {}, draft: null};
 var lastSaveOk = true, persistT = null;
 function persist() {
   var js = JSON.stringify(S);
@@ -100,13 +100,20 @@ function persist() {
     .catch(function () { var ok = false; try { localStorage.setItem(KEY, js); ok = localStorage.getItem(KEY) === js; } catch (e) {} lastSaveOk = ok; saveBadge(); if (!ok) $('#storagewarn').style.display = 'block'; });
 }
 function persistSoon() { clearTimeout(persistT); persistT = setTimeout(persist, 400); }
-function saveBadge() { var e = $('#savestate'); e.textContent = lastSaveOk ? '✓ saved on phone' : '⚠ NOT saved — export now'; e.style.color = lastSaveOk ? 'var(--good)' : 'var(--poor)'; }
+function saveBadge() {
+  var e = $('#savestate'); e.textContent = lastSaveOk ? '✓ saved on phone' : '⚠ NOT saved — export now'; e.style.color = lastSaveOk ? 'var(--good)' : 'var(--poor)';
+  var c = $('#syncpill'); if (!c) return;
+  if (!S.sync || !S.sync.url) { c.textContent = ''; return; }
+  var n = syncPending().length + S.sync.del.length; c.textContent = syncing ? '☁ syncing…' : syncErr ? '☁ ⚠ ' + n + ' waiting' : n ? '☁ ' + n + ' to sync' : '☁ ✓ Drive';
+  c.style.color = syncErr ? 'var(--poor)' : n ? 'var(--fair)' : 'var(--good)';
+}
 function restoreState() {
   return kvGet(KEY).then(function (js) {
     if (!js) try { js = localStorage.getItem(KEY); } catch (e) {}
     if (js) try { var o = JSON.parse(js); for (var k in o) S[k] = o[k]; } catch (e) {}
     if (!S.project.catalog || !S.project.catalog.length) S.project.catalog = DEFAULT_CATALOG.slice();
     S.records.forEach(migrateRec); if (S.draft) migrateRec(S.draft);
+    S.sync = Object.assign({url: '', key: '', auto: true, del: [], trash: [], last: null, sheet: '', folder: ''}, S.sync || {});
   });
 }
 
@@ -447,6 +454,7 @@ function renderPhoto() {
   refreshSteps();
 }
 function dropDraftPhotos() { D.photos.forEach(function (q) { if (!isPhotoInSaved(q.id)) photoDel(q.id); }); D.photos = []; }
+function trashDrive(p) { if (p && p.driveId && S.sync && S.sync.trash.indexOf(p.driveId) < 0) S.sync.trash.push(p.driveId); }
 function isPhotoInSaved(id) { return S.records.some(function (r) { return r.photos.some(function (p) { return p.id === id; }); }); }
 function photoURL(id) { if (urlCache[id]) return Promise.resolve(urlCache[id]); return photoGet(id).then(function (b) { if (!b) return null; urlCache[id] = URL.createObjectURL(b); return urlCache[id]; }); }
 function loadImage(blob) { return new Promise(function (res, rej) { var u = URL.createObjectURL(blob), i = new Image(); i.onload = function () { URL.revokeObjectURL(u); res(i); }; i.onerror = function () { URL.revokeObjectURL(u); rej(new Error('image')); }; i.src = u; }); }
@@ -481,13 +489,13 @@ function saveStructure() {
   else {
     var i = S.records.findIndex(function (r) { return r.id === rec.id; }), old = i >= 0 ? S.records[i] : null;
     if (i >= 0) S.records[i] = rec; else S.records.push(rec);
-    if (old) old.photos.forEach(function (p) { if (!isPhotoInSaved(p.id)) photoDel(p.id); });
+    if (old) old.photos.forEach(function (p) { if (!isPhotoInSaved(p.id)) { photoDel(p.id); trashDrive(p); } });
   }
   if (rec.dgps) S.lastDgps = rec.dgps;
   S.carry = {}; if ($('#repeatchk').checked) CARRY_KEYS.forEach(function (k) { S.carry[k] = rec[k]; });
   S.curLine = rec.lineId;
   newDraft(true);
-  persist(); renderAll(); var pc = $('#pointcard'); if (pc) pc.scrollIntoView({block: 'start'});
+  persist(); renderAll(); syncSoon(); var pc = $('#pointcard'); if (pc) pc.scrollIntoView({block: 'start'});
   toast((wasEdit ? 'Updated ' : 'Saved ') + recLabel(rec) + (wasEdit ? '' : ' · next: ' + D.no));
 }
 function newDraft(keepCarry) {
@@ -510,7 +518,8 @@ function deleteRecord(id) {
   var r = REC(id); if (!r) return;
   if (!confirm('Delete structure ' + recLabel(r) + ' (DGPS ' + (r.dgps || '—') + ') and its photo?')) return;
   S.records = S.records.filter(function (x) { return x.id !== id; });
-  r.photos.forEach(function (p) { photoDel(p.id); });
+  r.photos.forEach(function (p) { photoDel(p.id); trashDrive(p); });
+  if (S.sync.del.indexOf(id) < 0) S.sync.del.push(id); syncSoon();
   persist(); renderAll(); toast('Deleted');
 }
 
@@ -929,6 +938,8 @@ function renderCounts() {
   var cats = {}; rs.forEach(function (r) { cats[r.cat || '—'] = (cats[r.cat || '—'] || 0) + 1; });
   $('#counts').innerHTML = '<div class="cnt"><span>Structures recorded</span><b>' + rs.length + '</b></div><div class="cnt"><span>Photos</span><b>' + ph + '</b></div><div class="cnt"><span>Not yet exported</span><b style="color:' + (n ? 'var(--poor)' : 'var(--good)') + '">' + n + '</b></div>' +
     '<div class="note" style="margin-top:8px">' + Object.keys(cats).map(function (k) { return (CAT[k] ? CAT[k].t : k === '—' ? 'No category' : k) + ': ' + cats[k]; }).join(' · ') + '</div>';
+  if ($('#syncinfo')) { var sp = syncPending().length; $('#syncinfo').innerHTML = S.sync.url ? 'Not yet in Google Drive: <b style="color:' + (sp ? 'var(--poor)' : 'var(--good)') + '">' + sp + '</b>' + (S.sync.last ? ' · last sync ' + stampTime(S.sync.last).slice(0, 16) : '') : 'Google Drive is not connected (Project tab).'; renderSyncLinks(); }
+  if (S.sync.url) n = syncPending().length + S.sync.del.length;
   var b = $('#n_send'); b.textContent = n; b.style.display = n ? '' : 'none'; b.style.background = n ? 'var(--poor)' : '';
   renderStorage();
 }
@@ -936,6 +947,100 @@ function renderStorage() {
   Promise.all([navigator.storage && navigator.storage.estimate ? navigator.storage.estimate().catch(function () { return null; }) : null, tileCount()]).then(function (a) {
     var e = a[0], t = a[1]; $('#storageInfo').textContent = (e ? 'Using ' + Math.round(e.usage / 1048576) + ' MB of ' + Math.round(e.quota / 1048576) + ' MB available. ' : '') + 'Offline map tiles: ' + (t || 0) + '.';
   });
+}
+
+/* ===================================================================== Google Drive sync (Apps Script web app, gas/Code.gs.txt) */
+var syncing = false, syncErr = '', syncT = null;
+function syncPending() { return S.records.filter(function (r) { return !r.syncedAt || r.syncedAt < r.updated || r.photos.some(function (p) { return !p.driveId; }); }); }
+function gsPost(o) {
+  var body = JSON.stringify(Object.assign({key: S.sync.key, project: S.project.name || 'Project', agent: S.agent.name}, o));
+  return fetch(S.sync.url, {method: 'POST', body: body, redirect: 'follow'}).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
+    .then(function (t) { var j; try { j = JSON.parse(t); } catch (e) { throw new Error('the link does not answer like the WK sync script (check the /exec link and "Who has access: Anyone")'); } if (!j.ok) throw new Error(j.error || 'error'); return j; });
+}
+function blobB64(b) { return new Promise(function (res, rej) { var f = new FileReader(); f.onload = function () { res(String(f.result).split(',')[1]); }; f.onerror = rej; f.readAsDataURL(b); }); }
+function setSync(t) { var e = $('#syncstat'), e2 = $('#s_stat'); if (e) e.textContent = t; if (e2) e2.textContent = t; saveBadge(); }
+function syncSoon() { if (!S.sync.url || !S.sync.auto) return; clearTimeout(syncT); syncT = setTimeout(function () { syncNow(false); }, 4000); }
+function syncNow(manual) {
+  if (!S.sync.url) { if (manual) { toast('Set the Google Drive link first (Project tab)'); showTab('project'); } return Promise.resolve(); }
+  if (syncing) { if (manual) toast('Sync already running'); return Promise.resolve(); }
+  if (!navigator.onLine) { syncErr = 'offline'; setSync('Offline — sync will start when the phone has internet.'); return Promise.resolve(); }
+  var pend = syncPending(); if (!pend.length && !S.sync.del.length && !S.sync.trash.length && !manual) return Promise.resolve();
+  syncing = true; syncErr = ''; setSync('Syncing with Google Drive…');
+  var t0 = new Date().toISOString(), nph = 0, totph = pend.reduce(function (a, r) { return a + r.photos.filter(function (p) { return !p.driveId; }).length; }, 0), chain = Promise.resolve();
+  pend.forEach(function (r) {
+    r.photos.forEach(function (p, j) {
+      if (p.driveId) return;
+      chain = chain.then(function () { return photoForExport(r, p); }).then(function (b) {
+        if (!b) return null;
+        return blobB64(b).then(function (d) { return gsPost({a: 'photo', name: photoName(r, p, j), data: d}); }).then(function (res) { p.driveId = res.id; nph++; setSync('Syncing… photo ' + nph + ' / ' + totph); persistSoon(); });
+      });
+    });
+  });
+  var sentDel, sentTrash, all;
+  return chain.then(function () {
+    all = allRecords(); sentDel = S.sync.del.slice(); sentTrash = S.sync.trash.slice();
+    var head = stakeHead().concat(['Photo (Google Drive)']);
+    var rows = all.map(function (r, i) { return stakeRow(r, i).concat([r.photos.filter(function (p) { return p.driveId; }).map(function (p) { return 'https://drive.google.com/file/d/' + p.driveId + '/view'; }).join(' | ')]); });
+    setSync('Syncing… staking table and Google Earth');
+    return gsPost({a: 'records', head: head, rows: rows, deleted: sentDel, trash: sentTrash});
+  }).then(function (res) {
+    S.sync.del = S.sync.del.filter(function (x) { return sentDel.indexOf(x) < 0; }); S.sync.trash = S.sync.trash.filter(function (x) { return sentTrash.indexOf(x) < 0; });
+    all.forEach(function (r) { if (r.updated <= t0 && r.photos.every(function (p) { return p.driveId; })) r.syncedAt = t0; });
+    S.sync.sheet = res.sheet || S.sync.sheet; S.sync.folder = res.folder || S.sync.folder;
+    return gsPost({a: 'backup', json: JSON.stringify(backupObj(S.records.slice()))}).then(function () { return res; });
+  }).then(function (res) {
+    S.sync.last = new Date().toISOString(); persist();
+    setSync('✓ Google Drive up to date · ' + res.rows + ' structures in the sheet · ' + stampTime(S.sync.last).slice(11, 16)); renderSyncLinks();
+    if (manual) toast('Google Drive up to date');
+  }).catch(function (e) {
+    syncErr = (e && e.message) || String(e); persist();
+    setSync('⚠ Sync failed: ' + syncErr + ' — the data stays on the phone, it will retry.');
+    if (manual) toast('Sync failed: ' + syncErr);
+  }).then(function () { syncing = false; saveBadge(); renderCounts(); });
+}
+function renderCountsSafe() { if (curTab === 'send') renderCounts(); }
+function renderSyncLinks() {
+  var h = []; if (S.sync.folder) h.push('<a href="' + esc(S.sync.folder) + '" target="_blank" rel="noopener">📁 Drive folder</a>'); if (S.sync.sheet) h.push('<a href="' + esc(S.sync.sheet) + '" target="_blank" rel="noopener">📊 Staking sheet</a>');
+  each('.synclinks', function (e) { e.innerHTML = h.join(' · '); });
+}
+function renderSyncCard() {
+  $('#s_url').value = S.sync.url || ''; $('#s_key').value = S.sync.key || ''; $('#s_auto').checked = !!S.sync.auto; renderSyncLinks();
+  if (!$('#s_stat').textContent) $('#s_stat').textContent = S.sync.url ? (S.sync.last ? 'Last sync ' + stampTime(S.sync.last) : 'Not synced yet') : 'Not connected.';
+}
+function saveSyncFields() {
+  var u = $('#s_url').value.trim();
+  if (u && !/^https:\/\/script\.google(usercontent)?\.com\/.+/.test(u)) { toast('The link must be the Apps Script Web app link (https://script.google.com/…/exec)'); return false; }
+  if (u !== S.sync.url) S.records.forEach(function (r) { delete r.syncedAt; r.photos.forEach(function (p) { delete p.driveId; }); });
+  S.sync.url = u; S.sync.key = $('#s_key').value.trim(); S.sync.auto = $('#s_auto').checked; persist(); saveBadge(); return true;
+}
+function testSync() {
+  if (!saveSyncFields() || !S.sync.url) { toast('Paste the Web app link first'); return; }
+  setSync('Testing the link…');
+  gsPost({a: 'ping'}).then(function (r) { S.sync.folder = r.folder; persist(); renderSyncLinks(); setSync('✓ Connected · Drive folder: WK MV As-Built / ' + r.name); syncErr = ''; saveBadge(); })
+    .catch(function (e) { setSync('⚠ ' + (e && e.message || e)); });
+}
+function shareSyncLink() {
+  if (!saveSyncFields() || !S.sync.url) { toast('Paste the Web app link first'); return; }
+  var link = location.origin + location.pathname + '?gsync=' + encodeURIComponent(S.sync.url) + (S.sync.key ? '&gkey=' + encodeURIComponent(S.sync.key) : '');
+  var txt = 'WK MV As-Built — open this link on your phone to connect the app to Google Drive: ' + link;
+  if (navigator.share) navigator.share({title: 'WK MV As-Built · Google Drive', text: txt}).catch(function () {});
+  else if (navigator.clipboard) navigator.clipboard.writeText(txt).then(function () { toast('Setup link copied — send it on WhatsApp'); });
+  else prompt('Copy this link', link);
+}
+function copyScript() {
+  fetch('gas/Code.gs.txt', {cache: 'no-store'}).then(function (r) { return r.text(); }).then(function (t) {
+    if (navigator.clipboard) return navigator.clipboard.writeText(t).then(function () { toast('Script copied — paste it in script.google.com'); });
+    window.open('gas/Code.gs.txt', '_blank');
+  }).catch(function () { window.open('gas/Code.gs.txt', '_blank'); });
+}
+function readSyncParams() {
+  var q = new URLSearchParams(location.search), u = q.get('gsync'); if (!u) return;
+  history.replaceState(null, '', location.pathname);
+  if (!/^https:\/\/script\.google(usercontent)?\.com\//.test(u)) return;
+  if (S.sync.url === u && S.sync.key === (q.get('gkey') || '')) return;
+  if (!confirm('Connect this app to Google Drive?\n' + u)) return;
+  if (u !== S.sync.url) S.records.forEach(function (r) { delete r.syncedAt; r.photos.forEach(function (p) { delete p.driveId; }); });
+  S.sync.url = u; S.sync.key = q.get('gkey') || ''; S.sync.auto = true; persist(); toast('Connected to Google Drive'); syncSoon();
 }
 
 /* ===================================================================== navigation */
@@ -946,7 +1051,7 @@ function showTab(t) {
   ['capture', 'list', 'project', 'check', 'send', 'guide'].forEach(function (x) { $('#tab-' + x).hidden = x !== t; });
   $('.savebar').style.display = t === 'capture' ? '' : 'none';
   if (t === 'capture') setTimeout(function () { initMap(); if (LMap) LMap.invalidateSize(); }, 50);
-  if (t === 'list') renderList(); if (t === 'project') renderProject(); if (t === 'check') renderCheck(); if (t === 'send') renderCounts();
+  if (t === 'list') renderList(); if (t === 'project') { renderProject(); renderSyncCard(); } if (t === 'check') renderCheck(); if (t === 'send') renderCounts();
   window.scrollTo(0, 0);
 }
 function renderProgress() {
@@ -991,6 +1096,11 @@ function init() {
   $('#btnCatReset').onclick = function () { if (!confirm('Replace the list by the default support descriptions?')) return; S.project.catalog = DEFAULT_CATALOG.slice(); persist(); renderProject(); renderForm(); };
   $('#mapMe').onclick = function () { followMe = !followMe; $('#mapMe').setAttribute('aria-pressed', followMe); startWatch(); if (followMe && live && LMap) LMap.setView([live.lat, live.lon], Math.max(LMap.getZoom(), 17)); };
   $('#mapFit').onclick = fitLine; $('#mapFs').onclick = toggleFs; $('#mapSave').onclick = saveViewOffline;
+  $('#ex_sync').onclick = function () { syncNow(true); };
+  $('#s_test').onclick = testSync; $('#s_now').onclick = function () { if (saveSyncFields()) syncNow(true); }; $('#s_share').onclick = shareSyncLink; $('#s_copy').onclick = copyScript;
+  ['#s_url', '#s_key', '#s_auto'].forEach(function (x) { $(x).onchange = saveSyncFields; });
+  window.addEventListener('online', function () { syncSoon(); });
+  setInterval(function () { if (S.sync.url && S.sync.auto && !syncing && (syncPending().length || S.sync.del.length)) syncNow(false); }, 300000);
   $('#ex_pkg').onclick = exportPackage; $('#ex_kmz').onclick = exportKMZ; $('#ex_csv').onclick = exportCSV; $('#ex_send').onclick = exportSend;
   $('#btnRestore').onclick = function () { $('#restoreIn').click(); }; $('#restoreIn').onchange = function () { restoreFile($('#restoreIn')); };
   $('#btnClearTiles').onclick = function () { if (confirm('Delete the offline map tiles?')) tileClear().then(renderStorage); };
@@ -1019,7 +1129,8 @@ function init() {
   if (D.lineId && !D.no && !D.id) D.no = nextNo(D.lineId);
   if (D.id) { $('#btn_cancel').classList.remove('hidden'); $('#btn_save').textContent = '💾 Update structure'; }
   $('#agentpill').textContent = '👤 ' + (S.agent.name || 'Set surveyor');
-  renderAll(); showTab('capture'); startWatch();
+  readSyncParams();
+  renderAll(); showTab('capture'); startWatch(); saveBadge(); syncSoon();
   if (!S.agent.name) openGate(); else if (!S.lines.length) openLineModal(null);
 }
 idbOpen().then(function (d) { idb = d; if (!d) $('#storagewarn').style.display = 'block'; return restoreState(); }).then(init);

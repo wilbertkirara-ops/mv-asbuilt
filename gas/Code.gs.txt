@@ -1,0 +1,121 @@
+/* WK MV As-Built — Google Drive sync receiver (Google Apps Script web app)
+   Copyright (c) 2026 Eng. Wilbert KIRARA. All rights reserved.
+
+   ONE-TIME SETUP (on a computer, with the Google account that must receive the data):
+   1. Open https://script.google.com  >  New project. Delete everything and paste this file. Save.
+   2. Optional: type a secret word in KEY below (the same word goes in the app).
+   3. Deploy  >  New deployment  >  type "Web app"  >  Execute as: Me  >  Who has access: Anyone  >  Deploy.
+   4. Authorize (Advanced > Go to project > Allow).
+   5. Copy the Web app URL (ends with /exec) and paste it in the app: Project > Google Drive sync.
+
+   In your Drive the script creates:  WK MV As-Built / <project> /
+     Staking table - <project>   Google Sheet, one row per structure, same columns as the staking CSV + photo link
+     Google_Earth.kml            every structure with every field and its photo, rebuilt at each sync
+     photos/                     one stamped photo per structure
+     backup_<surveyor>.wkmv.json restore file for the app (Export > Restore)
+   After editing this script, use Deploy > Manage deployments > Edit > Version: New version (the URL stays the same). */
+
+var KEY = '';
+var ROOT = 'WK MV As-Built';
+var COLORS = {'Tap on existing line': 'ca8a04', 'Intermediate': '475569', 'Strain': '2563eb', 'T-off': '0e7490', 'Terminal': 'b45309', 'Transformer': 'dc2626', 'Link': '059669'};
+
+function doGet() { return out({ok: true, app: 'WK MV sync'}); }
+
+function doPost(e) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(60000);
+  try {
+    var b = JSON.parse(e.postData.contents);
+    if (KEY && b.key !== KEY) return out({ok: false, error: 'Wrong sync key'});
+    var pf = projectFolder(b.project);
+    if (b.a === 'ping') return out({ok: true, folder: pf.getUrl(), name: pf.getName()});
+    if (b.a === 'photo') return out(savePhoto(pf, b));
+    if (b.a === 'records') return out(saveRecords(pf, b));
+    if (b.a === 'backup') { putText(pf, 'backup_' + safe(b.agent) + '.wkmv.json', b.json, 'application/json'); return out({ok: true}); }
+    return out({ok: false, error: 'Unknown action'});
+  } catch (err) {
+    return out({ok: false, error: String(err && err.message || err)});
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function out(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
+function safe(s) { return String(s || 'NA').replace(/[\\\/:*?"<>|]+/g, '_').trim().slice(0, 80) || 'NA'; }
+function sub(parent, name) { var it = parent.getFoldersByName(name); return it.hasNext() ? it.next() : parent.createFolder(name); }
+function projectFolder(p) { return sub(sub(DriveApp.getRootFolder(), ROOT), safe(p || 'Project')); }
+function putText(folder, name, text, mime) {
+  var it = folder.getFilesByName(name);
+  if (it.hasNext()) { var f = it.next(); f.setContent(text); while (it.hasNext()) it.next().setTrashed(true); return f; }
+  return folder.createFile(name, text, mime);
+}
+
+function savePhoto(pf, b) {
+  var ph = sub(pf, 'photos'), old = ph.getFilesByName(b.name);
+  while (old.hasNext()) old.next().setTrashed(true);
+  var f = ph.createFile(Utilities.newBlob(Utilities.base64Decode(b.data), 'image/jpeg', b.name));
+  try { f.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (e) {}
+  return {ok: true, id: f.getId(), url: f.getUrl()};
+}
+
+function sheetFile(pf, p) {
+  var pr = PropertiesService.getScriptProperties(), k = 'ss_' + pf.getId(), id = pr.getProperty(k);
+  if (id) { try { if (!DriveApp.getFileById(id).isTrashed()) return SpreadsheetApp.openById(id); } catch (e) {} }
+  var ss = SpreadsheetApp.create('Staking table - ' + safe(p));
+  DriveApp.getFileById(ss.getId()).moveTo(pf);
+  ss.getSheets()[0].setName('staking');
+  pr.setProperty(k, ss.getId());
+  return ss;
+}
+function nk(s) { var m = String(s).match(/(\d+)\D*$/); return m ? +m[1] : 1e9; }
+
+function saveRecords(pf, b) {
+  var ss = sheetFile(pf, b.project), sh = ss.getSheets()[0];
+  var data = sh.getLastRow() ? sh.getDataRange().getValues() : [], oldHead = data.length ? data[0].map(String) : [];
+  var rows = data.slice(1).map(function (r) { var o = {}; oldHead.forEach(function (h, j) { o[h] = r[j]; }); return o; }).filter(function (o) { return o['Record ID']; });
+  var byId = {};
+  rows.forEach(function (o, i) { byId[o['Record ID']] = i; });
+  (b.rows || []).forEach(function (r) {
+    var o = {}; b.head.forEach(function (h, j) { o[h] = r[j]; });
+    var i = byId[o['Record ID']];
+    if (i == null) { byId[o['Record ID']] = rows.length; rows.push(o); } else rows[i] = o;
+  });
+  var del = {}; (b.deleted || []).forEach(function (id) { del[id] = 1; });
+  rows = rows.filter(function (o) { return !del[o['Record ID']]; });
+  rows.sort(function (a, c) { return String(a['Line']).localeCompare(String(c['Line'])) || nk(a['Structure Number']) - nk(c['Structure Number']) || String(a['Structure Number']).localeCompare(String(c['Structure Number'])); });
+  rows.forEach(function (o, i) { o['N°'] = i + 1; });
+  var H = b.head.slice(); oldHead.forEach(function (h) { if (h && H.indexOf(h) < 0) H.push(h); });
+  var vals = [H].concat(rows.map(function (o) { return H.map(function (h) { return o[h] == null ? '' : String(o[h]); }); }));
+  sh.clearContents();
+  var rg = sh.getRange(1, 1, vals.length, H.length); rg.setNumberFormat('@'); rg.setValues(vals);
+  sh.setFrozenRows(1); sh.getRange(1, 1, 1, H.length).setFontWeight('bold');
+  putText(pf, 'Google_Earth.kml', kml(b.project, H, rows), 'application/vnd.google-earth.kml+xml');
+  (b.trash || []).forEach(function (id) { try { DriveApp.getFileById(id).setTrashed(true); } catch (e) {} });
+  return {ok: true, rows: rows.length, sheet: ss.getUrl(), folder: pf.getUrl()};
+}
+
+function xe(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+function kml(p, H, rows) {
+  var cats = Object.keys(COLORS), PH = 'Photo (Google Drive)';
+  var k = '<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>' + xe((p || 'WK MV As-Built') + ' · synced ' + Utilities.formatDate(new Date(), 'Africa/Kigali', 'yyyy-MM-dd HH:mm')) + '</name>';
+  cats.forEach(function (c, i) { var h = COLORS[c]; k += '<Style id="s' + i + '"><IconStyle><color>ff' + h.slice(4, 6) + h.slice(2, 4) + h.slice(0, 2) + '</color><scale>0.9</scale><Icon><href>http://maps.google.com/mapfiles/kml/shapes/placemark_circle.png</href></Icon></IconStyle><LabelStyle><scale>0.75</scale></LabelStyle></Style>'; });
+  k += '<Style id="sx"><IconStyle><scale>0.9</scale><Icon><href>http://maps.google.com/mapfiles/kml/shapes/placemark_circle.png</href></Icon></IconStyle></Style>';
+  k += '<Schema name="wkmv" id="wkmv">' + H.map(function (h, j) { return '<SimpleField type="string" name="f' + j + '"><displayName>' + xe(h) + '</displayName></SimpleField>'; }).join('') + '</Schema>';
+  var lines = {}, order = [];
+  rows.forEach(function (o) { var l = String(o['Line'] || 'No line'); if (!lines[l]) { lines[l] = []; order.push(l); } lines[l].push(o); });
+  order.forEach(function (ln) {
+    k += '<Folder><name>' + xe(ln + ' (' + lines[ln].length + ')') + '</name>';
+    lines[ln].forEach(function (o) {
+      var lat = parseFloat(o['Phone lat']), lon = parseFloat(o['Phone lon']), has = isFinite(lat) && isFinite(lon), ci = cats.indexOf(String(o['Category']));
+      var html = '<table border="1" cellpadding="3" style="border-collapse:collapse;font-family:Arial;font-size:12px">' + H.map(function (h) {
+        var v = o[h]; if (v === '' || v == null || h === 'Photo files' || h === PH) return ''; return '<tr><td><b>' + xe(h) + '</b></td><td>' + xe(v) + '</td></tr>'; }).join('') + '</table>';
+      if (!has) html = '<p style="color:#b91c1c;font-weight:bold">No phone position: place it with DGPS point ' + xe(o['DGPS point ID'] || '(no ID)') + '</p>' + html;
+      String(o[PH] || '').split(' | ').forEach(function (u) { var m = u.match(/\/d\/([^\/]+)/); if (m) html += '<br><a href="' + xe(u) + '"><img src="https://drive.google.com/thumbnail?id=' + m[1] + '&amp;sz=w800" width="420"></a>'; });
+      k += '<Placemark><name>' + (has ? '' : '⚠ ') + xe(o['Structure Number']) + ' / ' + xe(o['DGPS point ID'] || 'NA') + '</name><styleUrl>#' + (ci >= 0 ? 's' + ci : 'sx') + '</styleUrl><description><![CDATA[' + html.replace(/]]>/g, ']] >') + ']]></description>' +
+        '<ExtendedData><SchemaData schemaUrl="#wkmv">' + H.map(function (h, j) { return '<SimpleData name="f' + j + '">' + xe(o[h]) + '</SimpleData>'; }).join('') + '</SchemaData></ExtendedData>' +
+        (has ? '<Point><coordinates>' + lon + ',' + lat + ',0</coordinates></Point>' : '') + '</Placemark>';
+    });
+    k += '</Folder>';
+  });
+  return k + '</Document></kml>';
+}

@@ -128,11 +128,12 @@
   .fsec{display:flex;align-items:center;gap:10px;font-size:11.5px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#334155;margin:16px 0 10px}
   .fsec::after{content:"";flex:1;height:1px;background:var(--line)}
   .fsec:first-child{margin-top:2px}
-  .cats{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-bottom:6px}
-  @media(min-width:520px){.cats{grid-template-columns:repeat(5,1fr)}}
-  .cat{border:1.5px solid var(--line);background:#fff;border-radius:12px;padding:8px 4px;text-align:center;color:var(--ink);display:flex;flex-direction:column;align-items:center;gap:3px;box-shadow:var(--shadow);min-height:74px}
+  .cats{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:6px}
+  @media(min-width:620px){.cats{grid-template-columns:repeat(3,1fr)}}
+  .cat{border:1.5px solid var(--line);background:#fff;border-radius:12px;padding:9px 9px;text-align:left;color:var(--ink);display:flex;flex-direction:row;align-items:center;gap:9px;box-shadow:var(--shadow);min-height:64px}
+  .cat svg{flex:0 0 auto}.cat small{display:block;font-size:11px;font-weight:600;line-height:1.2;color:var(--muted);margin-top:2px}.cat[aria-pressed="true"] small{color:rgba(255,255,255,.85)}
   .cat svg{width:26px;height:26px;stroke:var(--c);stroke-width:1.9;fill:none}
-  .cat b{font-size:12px;line-height:1.15}
+  .cat b{font-size:13.5px;line-height:1.15}
   .cat[aria-pressed="true"]{background:var(--c);border-color:var(--c);color:#fff;box-shadow:0 6px 16px -6px var(--c)}
   .cat[aria-pressed="true"] svg{stroke:#fff}
   .opts{display:flex;flex-wrap:wrap;gap:6px}
@@ -219,8 +220,10 @@
   table.mini td,table.mini th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left}
   table.mini td.n{text-align:right;font-family:var(--mono)}
   @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
-  .catlist{display:flex;flex-direction:column;gap:6px;max-height:300px;overflow:auto;border:1.5px solid #cbd5e1;border-radius:10px;padding:6px;background:#f8fafc}
-  .catlist .opt{text-align:left;font-family:var(--mono);font-size:14px}
+  .catlist{display:flex;flex-direction:column;gap:6px;border:1.5px solid #cbd5e1;border-radius:10px;padding:6px;background:#f8fafc}
+  .catlist .opt{text-align:left;font-family:var(--mono);font-size:15px;padding:12px 12px}
+  .photobig{width:100%;border:2px dashed #fca5a5;background:#fef2f2;border-radius:14px;padding:26px 10px;display:flex;flex-direction:column;align-items:center;gap:4px;color:var(--ink)}.photobig span{font-size:40px;line-height:1}.photobig b{font-size:17px}.photobig small{color:var(--muted);font-weight:600}
+  .onephoto{margin:0;border-radius:12px;overflow:hidden;border:1px solid var(--line);background:#e2e8f0}.onephoto img{display:block;width:100%;max-height:58vh;object-fit:contain;background:#0f172a}
   .lnrow{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
   .lnrow:last-child{border-bottom:0}
   .lnrow .nm{flex:1;min-width:0}
@@ -318,7 +321,7 @@
       <div id="mapbody">
         <div id="map"></div>
         <div class="legend" id="legend"></div>
-        <div class="pad mapnote" style="padding-top:0"><p class="note" id="mapnote" style="margin:0">Tap a structure to edit it or use it as back structure. “⬇ Offline” saves the map shown, with Wi-Fi, before going to the field.</p></div>
+        <div class="pad mapnote" style="padding-top:0"><p class="note" id="mapnote" style="margin:0">Tap a structure to edit it. “⬇ Offline” saves the map shown, with Wi-Fi, before going to the field.</p></div>
       </div>
     </div>
 
@@ -330,8 +333,6 @@
           <div class="field" style="margin:0"><label for="f_no">Structure</label><input id="f_no" class="big" autocomplete="off" autocapitalize="characters"></div>
           <div class="field" style="margin:0"><label for="f_dgps">DGPS point ID</label><input id="f_dgps" class="big" autocomplete="off" autocapitalize="characters" placeholder="P125"></div>
         </div>
-        <div class="field" style="margin:8px 0 0"><label for="f_from">Back structure <em>(span comes from)</em></label><select id="f_from"></select></div>
-        <div id="spaninfo" class="note" style="margin-top:4px"></div>
         <div class="posrow">
           <div class="ring sm" id="ring"><div><b id="ringVal">—</b><small id="ringSub"></small></div></div>
           <div class="capinfo"><div class="st" id="capState">No position yet</div><div class="mono" id="capXY">E —  ·  N —</div><div id="capMeta" style="font-size:11.5px;color:var(--muted)"></div></div>
@@ -339,7 +340,6 @@
         </div>
         <span class="hidden" id="posreq"></span>
         <div id="capwarn"></div>
-        <button class="act ghost" id="btnSameLast" style="margin-top:10px">⧉ Same as last structure <span class="note" id="sameLastLbl" style="margin-left:4px"></span></button>
       </div>
     </div>
 
@@ -349,7 +349,7 @@
         <div id="form"></div>
         <div class="stepnav"><button class="act ghost" id="stepPrev">‹ Back</button><button class="act dark" id="stepNext">Next ›</button></div>
         <label style="display:flex;align-items:center;gap:10px;font-size:12.5px;color:var(--muted);font-weight:600;margin-top:12px">
-          <input type="checkbox" id="repeatchk" checked style="width:18px;height:18px;flex:0 0 auto"> After saving, keep support, cross-arm, foundation and conductor
+          <input type="checkbox" id="repeatchk" checked style="width:18px;height:18px;flex:0 0 auto"> After saving, keep the foundation type
         </label>
       </div>
       <input type="file" id="photoIn" accept="image/*" capture="environment" class="hidden">
@@ -410,10 +410,10 @@
       <div class="pad exgrid">
         <div class="field" style="margin:0"><label for="exScope">What to export</label>
           <select id="exScope"><option value="new">Not yet exported</option><option value="all">Everything on this phone</option><option value="line">Only the current line</option></select></div>
-        <button class="exbtn main" id="ex_pkg"><span class="ex-ic" style="background:rgba(255,255,255,.18)">ZIP</span><span><b>Complete package</b><small>Staking CSV (spans, stations, quantities) + stamped photos + Google Earth + backup</small></span></button>
+        <button class="exbtn main" id="ex_pkg"><span class="ex-ic" style="background:rgba(255,255,255,.18)">ZIP</span><span><b>Complete package</b><small>Staking CSV (quantities) + stamped photos + Google Earth + backup</small></span></button>
         <button class="exbtn" id="ex_send"><span class="ex-ic" style="background:#0f172a">SEND</span><span><b>Send file for the supervisor</b><small>Small file with all structures, no photos (.wkmv.json) — WhatsApp it every evening</small></span></button>
-        <button class="exbtn" id="ex_kmz"><span class="ex-ic" style="background:#0369a1">KMZ</span><span><b>Google Earth</b><small>Structures, spans and stamped photos in one KMZ</small></span></button>
-        <button class="exbtn" id="ex_csv"><span class="ex-ic" style="background:#d97706">CSV</span><span><b>Staking CSV only</b><small>One row per structure in line order</small></span></button>
+        <button class="exbtn" id="ex_kmz"><span class="ex-ic" style="background:#0369a1">KMZ</span><span><b>Google Earth</b><small>Structures and stamped photos in one KMZ</small></span></button>
+        <button class="exbtn" id="ex_csv"><span class="ex-ic" style="background:#d97706">CSV</span><span><b>Staking CSV only</b><small>One row per structure, by line and number</small></span></button>
         <p class="note" id="exstat" style="margin:0"></p>
       </div>
     </div>
@@ -452,24 +452,24 @@
       <h2 style="margin-top:0">One structure</h2>
       <ol class="note" style="padding-left:18px;margin:0">
         <li><b>DGPS first.</b> Store the point on the receiver at the centre of the pole (H-pole: centre between the poles). Note its point ID.</li>
-        <li><b>Line and structure number</b> (proposed automatically). <b>Back structure</b> = the structure the span comes from; the app proposes the last one of the line. At a T-off, the first structure of the branch takes the T-off structure (possibly on another line) as back structure.</li>
+        <li><b>Line and structure number</b> (proposed automatically, check it).</li>
         <li>Type the <b>DGPS point ID</b> exactly as on the receiver (it goes up by one by itself), then <b>Capture position</b> with the phone at the foot of the pole.</li>
-        <li><b>As-built details</b>: category, support description (from the BOQ list), check material / height / class / number of poles, assembly, cross-arm and insulators, equipment, stays, earthing, foundation, conductor, observations.</li>
-        <li><b>Photos</b>: at least the general view (whole pole). Add top / cross-arm, stays, earthing, equipment and the transformer nameplate where they exist. <b>Save</b>.</li>
+        <li><b>Type</b>: what you see on the pole (intermediate on pin / post insulators, strain on disc insulators, T-off, terminal, transformer, link). <b>No angle to estimate</b>: the office computes it from the DGPS points.</li>
+        <li><b>Support</b>: tap the description from the BOQ list; material, height, class and number of poles fill in by themselves. Then check <b>Pole</b>, <b>Head</b> (cross-arm, insulators, equipment) and <b>Stays</b>.</li>
+        <li><b>Photo</b>: one photo of the whole structure (pole, head and stays in the frame). <b>Save</b>.</li>
         <li>Every evening: <b>Check</b> (fix the red items), then <b>Export → Send file</b> on WhatsApp, and the <b>Complete package</b> with Wi-Fi.</li>
       </ol>
     </div>
     <div class="card guide">
       <h2 style="margin-top:0">Assemblies (REG Reticulation Standards v7)</h2>
+      <p class="note" style="margin:0 0 8px">Not asked in the field. The export takes them from the support description and the type:</p>
       <table class="mini">
-        <tr><th>Category</th><th>Assembly</th></tr>
-        <tr><td>Intermediate</td><td>Suspension 10 kN</td></tr>
-        <tr><td>Small angle 1°–9°</td><td>1°–9° deviation 10 kN</td></tr>
-        <tr><td>In-line strain</td><td>In-line strain 70 kN</td></tr>
-        <tr><td>Angle 10°–60°</td><td>10°–60° deviation 70 kN</td></tr>
-        <tr><td>Angle 60°–90°</td><td>60°–90° deviation 70 kN</td></tr>
+        <tr><th>Type</th><th>Assembly in the staking table</th></tr>
+        <tr><td>Intermediate</td><td>Suspension 10 kN (1°–9° deviation 10 kN if the description says 1-9)</td></tr>
+        <tr><td>Strain</td><td>In-line if the description says INLINE; otherwise <b>office</b>: in-line, 10°–60° or 60°–90° from the DGPS angle</td></tr>
         <tr><td>Terminal / Transformer</td><td>Terminal strain 70 kN</td></tr>
         <tr><td>T-off / Tap</td><td>T-off strain-strain 70 kN</td></tr>
+        <tr><td>Link</td><td>In-line strain 70 kN</td></tr>
       </table>
     </div>
     <div class="card guide">

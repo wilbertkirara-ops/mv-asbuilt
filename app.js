@@ -1,27 +1,25 @@
 /* WK MV As-Built — general medium-voltage line as-built field app
    Copyright (c) 2026 Eng. Wilbert KIRARA, Expert Surveyor in Electrical Power Lines. All rights reserved.
-   The DGPS gives the precise coordinates; everything else (line, structure, back structure, support description,
-   pole, assembly, equipment, stays, earthing, foundation, conductor, observations, photos) is recorded here and
+   The DGPS gives the precise coordinates; everything else (line, structure, support description, pole, cross-arm,
+   insulators, equipment, stays, earthing, foundation, observations, one photo) is recorded here and
    linked to the DGPS point ID. No project data is built in: lines and support descriptions belong to each project. */
 'use strict';
-var BUILD = '2026-12-01-mv3', APP_NAME = 'WK MV As-Built', KEY = 'wkmv.v1';
+var BUILD = '2026-12-01-mv4', APP_NAME = 'WK MV As-Built', KEY = 'wkmv.v1';
 
 /* ===================================================================== lists */
 var CATS = [
-  {k: 'TAP', t: 'Tap on existing line', c: '#ca8a04', asm: 'T-off str-str 70kN', ic: 'M12 3v18M5 7h14M7 7l-3 5M17 7l3 5M3 20h18'},
-  {k: 'INT', t: 'Intermediate', c: '#475569', asm: 'Susp Str 10kN', ic: 'M12 3v18M6 7h12M9 7v2M15 7v2'},
-  {k: 'DEV', t: 'Small angle 1–9°', c: '#0891b2', asm: '1°-9°dev 10kN', ic: 'M12 4v17M4 9l8-3 8 1'},
-  {k: 'INL', t: 'In-line strain', c: '#7c3aed', asm: 'Inline str 70kN', ic: 'M12 3v18M3 8h18M6 8l-2 3M18 8l2 3'},
-  {k: 'A60', t: 'Angle 10–60°', c: '#2563eb', asm: '10-60° dev 70kN', ic: 'M12 3v18M3 9l9-3 8 6M4 20l8-7'},
-  {k: 'A90', t: 'Angle 60–90°', c: '#1d4ed8', asm: '60-90° dev 70kN', ic: 'M12 3v18M3 7h9v12M4 20l8-7'},
-  {k: 'TOFF', t: 'T-off', c: '#0e7490', asm: 'T-off str-str 70kN', ic: 'M12 3v18M3 7h18M12 7l7 7'},
-  {k: 'TERM', t: 'Terminal', c: '#b45309', asm: 'Term Str 70kN', ic: 'M12 3v18M3 7h9M4 20l8-7'},
-  {k: 'TFO', t: 'Transformer', c: '#dc2626', asm: 'Term Str 70kN', ic: 'M12 3v18M3 7h9M8 12a3 3 0 1 0 0 .1M14 12a3 3 0 1 0 0 .1'},
-  {k: 'LINK', t: 'Link (ABS / recloser)', c: '#059669', asm: 'Inline str 70kN', ic: 'M12 3v18M3 7h6M15 7h6M9 7l5-3'}
+  {k: 'TAP', t: 'Tap on existing line', s: 'new line starts here', c: '#ca8a04', ic: 'M12 3v18M5 7h14M7 7l-3 5M17 7l3 5M3 20h18'},
+  {k: 'INT', t: 'Intermediate', s: 'line passes on pin / post insulators', c: '#475569', ic: 'M12 3v18M6 7h12M9 7v2M15 7v2'},
+  {k: 'STR', t: 'Strain', s: 'line anchored on disc / strain insulators', c: '#2563eb', ic: 'M12 3v18M3 8h18M6 8l-2 3M18 8l2 3'},
+  {k: 'TOFF', t: 'T-off', s: 'a branch leaves this pole', c: '#0e7490', ic: 'M12 3v18M3 7h18M12 7l7 7'},
+  {k: 'TERM', t: 'Terminal', s: 'line ends here', c: '#b45309', ic: 'M12 3v18M3 7h9M4 20l8-7'},
+  {k: 'TFO', t: 'Transformer', s: 'transformer on the pole', c: '#dc2626', ic: 'M12 3v18M3 7h9M8 12a3 3 0 1 0 0 .1M14 12a3 3 0 1 0 0 .1'},
+  {k: 'LINK', t: 'Link', s: 'ABS / DOF / recloser', c: '#059669', ic: 'M12 3v18M3 7h6M15 7h6M9 7l5-3'}
 ];
+/* categories of build mv3 and before (angle classes) → what the surveyor sees now */
+var OLD_CAT = {DEV: 'INT', INL: 'STR', A60: 'STR', A90: 'STR'};
+function migrateRec(r) { if (r && OLD_CAT[r.cat]) r.cat = OLD_CAT[r.cat]; if (r && r.photos == null) r.photos = []; return r; }
 var CAT = {}; CATS.forEach(function (c) { CAT[c.k] = c; });
-var ASSEMBLY = [['Susp Str 10kN', 'Suspension 10 kN'], ['1°-9°dev 10kN', '1°–9° dev. 10 kN'], ['Inline str 70kN', 'In-line strain 70 kN'],
-  ['10-60° dev 70kN', '10°–60° dev. 70 kN'], ['60-90° dev 70kN', '60°–90° dev. 70 kN'], ['Term Str 70kN', 'Terminal 70 kN'], ['T-off str-str 70kN', 'T-off str-str 70 kN']];
 var MATERIALS = ['Wood', 'Steel', 'Concrete', 'Other'];
 var HEIGHTS = {Wood: ['10', '11', '12', '14'], Steel: ['10', '12', '14'], Concrete: ['10', '12', '14']};
 var CLASSES = {Wood: ['S140', 'S190', 'S255'], Steel: ['S800'], Concrete: ['C850', 'C1000', 'C1250']};
@@ -32,9 +30,8 @@ var CONDUCTORS = ['70/12 ACSR', '120/20 ACSR', '50/8 ACSR', '35 AAAC', '95 AAAC'
 var KVA = ['25', '50', '100', '160', '250', '400', '630'];
 var OBS = ['Danger plate', 'Anti-climbing device', 'Number plate', 'Pole leaning', 'Pole damaged', 'Stay without guard',
   'Vegetation in corridor', 'Road crossing', 'River / wetland crossing', 'LV line crossing', 'Telecom crossing', 'House under the line'];
-var PHOTO_KINDS = [['general', 'General view', true], ['top', 'Top / cross-arm'], ['stay', 'Stay(s)'], ['earth', 'Earthing'],
-  ['equip', 'Equipment (TFO / DOF / ABS)'], ['plate', 'Nameplate'], ['base', 'Pole base'], ['other', 'Other']];
-var PK = {}; PHOTO_KINDS.forEach(function (k) { PK[k[0]] = k[1]; });
+/* one photo per structure; older builds stored several kinds */
+var PK = {general: 'Structure photo', top: 'Top / cross-arm', stay: 'Stay(s)', earth: 'Earthing', equip: 'Equipment', plate: 'Nameplate', base: 'Pole base', other: 'Other'};
 var DEFAULT_CATALOG = ['EXISTING-TAP', 'S140_1p_INT_12', 'S190_1p_INT_12', 'S190_1-9 susp.str', 'S190_1p_12INLINE', 'S190_1p_Strain_12', 'S190_2p_Strain_12',
   'S255_1p_INT-14', 'S255_1p_strain_12', 'S255_1p_strain_14', 'S255_2p_strain_12', 'S255_2p_Strain_14',
   'S800-1P_HORIZ INT_12', 'S800-1P_STRAIN_12', 'S800_2p_12-3m Xarm. Str', 'S800T-OFFHor_12', 'S800T-OFFHor_14', 'S800T-STRAIN_14',
@@ -109,6 +106,7 @@ function restoreState() {
     if (!js) try { js = localStorage.getItem(KEY); } catch (e) {}
     if (js) try { var o = JSON.parse(js); for (var k in o) S[k] = o[k]; } catch (e) {}
     if (!S.project.catalog || !S.project.catalog.length) S.project.catalog = DEFAULT_CATALOG.slice();
+    S.records.forEach(migrateRec); if (S.draft) migrateRec(S.draft);
   });
 }
 
@@ -122,9 +120,21 @@ function nextNo(lid) {
   lineRecs(lid).forEach(function (r) { var m = String(r.no || '').match(/(\d+)\D*$/); if (m) mx = Math.max(mx, +m[1]); });
   return pre ? pre + String(mx + 1).padStart(3, '0') : String(mx + 1);
 }
-function lastOfLine(lid, exceptId) { var rs = lineRecs(lid).filter(function (r) { return r.id !== exceptId; }); rs.sort(function (a, b) { return String(a.created).localeCompare(String(b.created)); }); return rs[rs.length - 1] || null; }
 function recLabel(r) { var l = LINE(r.lineId); return (r.no || '?') + (l ? ' · ' + l.name : ''); }
-function spanOf(r) { var f = r.from ? REC(r.from) : null; if (!f || !f.pos || !r.pos) return null; return hav(f.pos.lat, f.pos.lon, r.pos.lat, r.pos.lon); }
+function noKey(r) { var m = String(r.no || '').match(/(\d+)\D*$/); return m ? +m[1] : Infinity; }
+function sortRecs(rs) { return rs.slice().sort(function (a, b) { return noKey(a) - noKey(b) || String(a.no).localeCompare(String(b.no)) || String(a.created).localeCompare(String(b.created)); }); }
+/* assembly is not asked in the field: taken from the support description or the category; strain = office, from the DGPS angles */
+function asmOf(r) {
+  if (r.assembly) return r.assembly;
+  var d = descOf(r).toUpperCase();
+  if (r.cat === 'TAP' || r.cat === 'TOFF') return 'T-off str-str 70kN';
+  if (r.cat === 'TERM' || r.cat === 'TFO') return 'Term Str 70kN';
+  if (/1-9/.test(d)) return '1°-9°dev 10kN';
+  if (/INLINE/.test(d)) return 'Inline str 70kN';
+  if (r.cat === 'INT') return 'Susp Str 10kN';
+  if (r.cat === 'LINK') return 'Inline str 70kN';
+  return '';
+}
 
 /* ===================================================================== GPS (same rules as WK LV As-Built) */
 var GPS = {maxAcc: 25, minSamples: 15, target: 3, maxTime: 6e4, skipFirst: 2}, ACC_GOOD = 5, ACC_OK = 10;
@@ -195,7 +205,7 @@ function finishCapture() {
   if (!e) { renderPos(); toast(c.rejNet ? 'Only network positions received — go outside, open sky, and retry' : 'No satellite fix — move to open sky and retry'); return; }
   var g = toGrid(e.lat, e.lng);
   D.pos = {lat: e.lat, lon: e.lng, x: +g.x.toFixed(3), y: +g.y.toFixed(3), acc: +e.prec.toFixed(1), n: e.n, time: new Date().toISOString()};
-  draftChanged(); renderPos(); renderSpan(); drawDraft();
+  draftChanged(); renderPos(); drawDraft();
   toast('Position captured · ±' + e.prec.toFixed(1) + ' m · ' + e.n + ' satellite fixes');
 }
 function renderPos() {
@@ -214,13 +224,14 @@ function renderPos() {
 
 /* ===================================================================== draft */
 function blankDraft() {
-  return {id: null, lineId: S.curLine, no: '', paint: '', from: '', dgps: '', pos: null, cat: '', desc: '', descOther: '', status: '', material: '', height: '', cls: '', otherH: '', otherCls: '', poles: 0,
-    crossarm: '', insul: '', assembly: '', asmManual: false, voltage: '', trfName: '', kva: '', kvaOther: '', fabs: false, dofT: false, saT: false, fuseA: '', earthOhm: '', tfoSerial: '', tfoBrand: '',
+  return {id: null, lineId: S.curLine, no: '', paint: '', dgps: '', pos: null, cat: '', desc: '', descOther: '', status: '', material: '', height: '', cls: '', otherH: '', otherCls: '', poles: 0,
+    crossarm: '', insul: '', voltage: '', trfName: '', kva: '', kvaOther: '', fabs: false, dofT: false, saT: false, fuseA: '', earthOhm: '', tfoSerial: '', tfoBrand: '',
     abs: false, dofL: false, absf: false, recl: false, lbs: false, sax: false, earthSteel: false, earthWire: false,
-    stayN: 0, strut: 0, flying: 0, foundation: '', conductor: '', opgw: false, shield: false, obs: [], remarks: '', photos: [], created: null};
+    stayN: 0, strut: 0, flying: 0, foundation: '', obs: [], remarks: '', photos: [], created: null};
 }
 var D = blankDraft();
-var CARRY_KEYS = ['status', 'desc', 'descOther', 'material', 'height', 'cls', 'otherH', 'otherCls', 'poles', 'crossarm', 'insul', 'foundation', 'conductor', 'opgw', 'shield'];
+/* only the foundation type is kept to the next structure: support, pole and head must be chosen at each pole */
+var CARRY_KEYS = ['foundation'];
 function draftChanged() { S.draft = D; persistSoon(); updateReq(); }
 
 /* support description → material / height / class / poles */
@@ -232,7 +243,7 @@ function parseDesc(desc) {
   if (m) { o.cls = m[1] + m[2]; o.material = m[1] === 'C' ? 'Concrete' : (+m[2] >= 800 ? 'Steel' : 'Wood'); }
   var pm = d.match(/[_-](\d)P/); o.poles = pm ? +pm[1] : 1;
   var hs = d.match(/(^|[^0-9])(1[0-4])(?=[^0-9]|$)/g); if (hs) o.height = hs[hs.length - 1].replace(/[^0-9]/g, '');
-  if (/TFO/.test(d)) o.cat = 'TFO'; else if (/T-?OFF/.test(d)) o.cat = 'TOFF'; else if (/1-9/.test(d)) o.cat = 'DEV'; else if (/INLINE/.test(d)) o.cat = 'INL'; else if (/INT/.test(d)) o.cat = 'INT';
+  if (/TFO/.test(d)) o.cat = 'TFO'; else if (/T-?OFF/.test(d)) o.cat = 'TOFF'; else if (/INLINE|STRAIN|XARM/.test(d)) o.cat = 'STR'; else if (/1-9|INT|SUSP/.test(d)) o.cat = 'INT';
   o.status = 'New';
   return o;
 }
@@ -255,31 +266,10 @@ function fillLineSel() {
   sel.innerHTML = S.lines.length ? S.lines.map(function (l) { return '<option value="' + l.id + '">' + esc(l.name) + ' (' + lineRecs(l.id).length + ')</option>'; }).join('') : '<option value="">— create a line first —</option>';
   if (D.lineId && LINE(D.lineId)) sel.value = D.lineId; else if (S.lines.length) { D.lineId = S.lines[S.lines.length - 1].id; S.curLine = D.lineId; sel.value = D.lineId; }
 }
-function fillFromSel() {
-  var sel = $('#f_from'), lid = D.lineId, h = '<option value="">— start of the line (no back span) —</option>';
-  var own = lineRecs(lid).filter(function (r) { return r.id !== D.id; }).sort(function (a, b) { return String(b.created).localeCompare(String(a.created)); });
-  if (own.length) h += '<optgroup label="This line (latest first)">' + own.map(function (r) { return '<option value="' + r.id + '">' + esc(r.no) + (r.cat ? ' · ' + esc(CAT[r.cat].t) : '') + (r.dgps ? ' · ' + esc(r.dgps) : '') + '</option>'; }).join('') + '</optgroup>';
-  S.lines.filter(function (l) { return l.id !== lid; }).forEach(function (l) {
-    var rs = lineRecs(l.id); if (!rs.length) return;
-    rs.sort(function (a, b) { return (a.cat === 'TOFF' ? -1 : 0) - (b.cat === 'TOFF' ? -1 : 0) || String(b.created).localeCompare(String(a.created)); });
-    h += '<optgroup label="' + esc(l.name) + ' (T-off from another line)">' + rs.map(function (r) { return '<option value="' + r.id + '">' + esc(r.no) + (r.cat ? ' · ' + esc(CAT[r.cat].t) : '') + '</option>'; }).join('') + '</optgroup>';
-  });
-  sel.innerHTML = h; sel.value = D.from || '';
-}
 function renderStructHead() {
-  fillLineSel(); fillFromSel();
-  $('#f_no').value = D.no || ''; $('#f_dgps').value = D.dgps || ''; renderSameLast();
+  fillLineSel();
+  $('#f_no').value = D.no || ''; $('#f_dgps').value = D.dgps || '';
   var ok = D.lineId && D.no; $('#selreq').textContent = ok ? '✓' : 'required'; $('#selreq').className = ok ? 'ok' : 'req';
-  renderSpan();
-}
-function renderSpan() {
-  var el = $('#spaninfo'), f = D.from ? REC(D.from) : null;
-  if (!f) { el.innerHTML = D.lineId && lineRecs(D.lineId).length ? 'No back structure: this starts a new section of the line (tap or first structure).' : ''; return; }
-  var t = 'Span from <b>' + esc(recLabel(f)) + '</b>';
-  if (f.pos && D.pos) { var d = hav(f.pos.lat, f.pos.lon, D.pos.lat, D.pos.lon); t += ': <b>' + d.toFixed(1) + ' m</b> (phone positions)'; if (d > 150) t += ' <span style="color:var(--poor);font-weight:700">— very long, check the back structure</span>'; }
-  else if (f.pos && live) t += ': about ' + fmtD(hav(f.pos.lat, f.pos.lon, live.lat, live.lon)) + ' from you now';
-  if (f.lineId !== D.lineId) t += ' · T-off from another line';
-  el.innerHTML = t;
 }
 function renderCapWarn() {
   var w = [];
@@ -308,10 +298,12 @@ function renderForm() {
     return '<button type="button" class="step ' + cls + '" data-step-tab="' + s[0] + '" aria-selected="' + (s[0] === st) + '"><span class="dot">' + (o === 'ok' ? '✓' : (STEPS.indexOf(s) + 1)) + '</span>' + esc(s[1]) + '</button>';
   }).join('');
   if (st === 'type') {
-    h += '<div class="cats">' + CATS.map(function (c) { return '<button type="button" class="cat" data-cat="' + c.k + '" style="--c:' + c.c + '" aria-pressed="' + (D.cat === c.k) + '">' + catSVG(c) + '<b>' + esc(c.t) + '</b></button>'; }).join('') + '</div>';
+    h += '<div class="cats">' + CATS.map(function (c) { return '<button type="button" class="cat" data-cat="' + c.k + '" style="--c:' + c.c + '" aria-pressed="' + (D.cat === c.k) + '">' + catSVG(c) + '<span><b>' + esc(c.t) + '</b><small>' + esc(c.s) + '</small></span></button>'; }).join('') + '</div>';
+    h += '<p class="note" style="margin:8px 0 0">Choose what you see on the pole. The angle is not needed: the office computes it from the DGPS points.</p>';
+  } else if (st === 'support') {
     var list = catalogFor(D.cat), all = showAllDesc || !D.cat || list.length === S.project.catalog.length;
     if (all) list = S.project.catalog;
-    h += '<div class="fsec">Support description <span style="text-transform:none;letter-spacing:0;font-weight:600;color:var(--muted)">(BOQ / design file)</span></div>';
+    h += '<div class="note" style="margin:0 0 8px">As in the BOQ / design file' + (D.cat && !all ? ' · <b>' + esc(CAT[D.cat].t) + '</b> only' : '') + '</div>';
     h += '<div class="catlist" data-seg="desc">' + list.map(function (d) { return '<button type="button" class="opt" data-v="' + esc(d) + '" aria-pressed="' + (D.desc === d) + '">' + esc(d) + '</button>'; }).join('') +
       '<button type="button" class="opt" data-v="__other" aria-pressed="' + (D.desc === '__other') + '">Other — type the description</button></div>';
     if (D.cat && catalogFor(D.cat).length < S.project.catalog.length) h += '<button type="button" class="linkbtn" id="toggleAllDesc">' + (all ? 'Show only ' + esc(CAT[D.cat].t) + ' descriptions' : 'Show all ' + S.project.catalog.length + ' descriptions') + '</button>';
@@ -330,7 +322,6 @@ function renderForm() {
     }
     h += '<div class="field"><span class="lab">Foundation</span>' + segHTML('foundation', [['SBF', 'Stone backfill'], ['CF', 'Concrete'], ['NA', 'None / NA']], D.foundation) + '</div>';
   } else if (st === 'head') {
-    h += '<div class="field"><span class="lab">Assembly' + (D.cat && !D.asmManual ? ' <em>— proposed from the category</em>' : '') + '</span>' + optsHTML('assembly', ASSEMBLY, D.assembly) + '</div>';
     h += '<div class="field"><span class="lab">Cross-arm</span>' + optsHTML('crossarm', CROSSARM, D.crossarm) + '</div>';
     h += '<div class="field"><span class="lab">Insulators</span>' + optsHTML('insul', INSUL, D.insul) + '</div>';
     if (['TFO', 'LINK', 'TAP', 'TOFF'].indexOf(D.cat) >= 0) {
@@ -347,16 +338,14 @@ function renderForm() {
         h += '<div class="tgls">' + tglHTML('dofL', 'DOF set of 3') + tglHTML('abs', 'ABS') + '</div>';
       }
     }
-    h += '<div class="fsec">Conductor (back span)</div><div class="field">' + optsHTML('conductor', CONDUCTORS, D.conductor) + '</div>';
-    h += '<div class="tgls">' + tglHTML('opgw', 'OPGW') + tglHTML('shield', 'Shield wire') + '</div>';
   } else if (st === 'stays') {
     h += '<div class="field"><span class="lab">Normal stays</span>' + optsHTML('stayN', [0, 1, 2, 3, 4], D.stayN).replace('class="opts"', 'class="opts chips5"') + '</div>';
     h += '<div class="grid2"><div class="field"><span class="lab">Strut pole</span>' + optsHTML('strut', [0, 1, 2], D.strut).replace('class="opts"', 'class="opts chips5"') + '</div>';
     h += '<div class="field"><span class="lab">Flying stays</span>' + optsHTML('flying', [0, 1, 2], D.flying).replace('class="opts"', 'class="opts chips5"') + '</div></div>';
     h += '<div class="fsec">Earthing</div><div class="tgls">' + tglHTML('earthWire', 'Earth ground wire') + tglHTML('earthSteel', 'Earth on steel pole') + '</div>';
   } else if (st === 'photo') {
-    h += '<div class="pkinds" id="pkinds"></div><div class="pgrid" id="pgrid"></div>';
-    h += '<p class="note" style="margin:10px 0 0">Photos are stamped with line, structure, DGPS ID, coordinates, date and your name when you export.</p>';
+    h += '<div id="photobox"></div>';
+    h += '<p class="note" style="margin:10px 0 0">One photo of the whole structure (pole, head, stays). It is stamped with line, structure, DGPS ID, coordinates, date and your name when you export.</p>';
   } else if (st === 'more') {
     h += inputHTML('f_paint', 'paint', 'Number painted on the pole <em>if any</em>', 'autocapitalize="characters"');
     h += '<div class="field"><span class="lab">Observations</span><div class="opts" data-multi="obs">' + OBS.map(function (o) { return '<button type="button" class="opt" data-v="' + esc(o) + '" aria-pressed="' + (D.obs.indexOf(o) >= 0) + '">' + esc(o) + '</button>'; }).join('') + '</div></div>';
@@ -368,25 +357,26 @@ function renderForm() {
   var i = STEPS.findIndex(function (s) { return s[0] === st; });
   $('#stepPrev').disabled = i === 0;
   $('#stepNext').textContent = i === STEPS.length - 1 ? '💾 Save structure' : 'Next › ' + STEPS[i + 1][1];
-  if (st === 'photo') { renderPhotoKinds(); renderPhotoGrid(); }
+  if (st === 'photo') renderPhoto();
   wireForm(); updateReq();
 }
-var STEPS = [['type', 'Type'], ['pole', 'Pole'], ['head', 'Head'], ['stays', 'Stays'], ['photo', 'Photos'], ['more', 'More']];
+var STEPS = [['type', 'Type'], ['support', 'Support'], ['pole', 'Pole'], ['head', 'Head'], ['stays', 'Stays'], ['photo', 'Photo'], ['more', 'More']];
 var curStep = 'type', showAllDesc = false;
 function catalogFor(cat) {
-  var re = {TAP: /EXISTING|TAP/i, INT: /INT|SUSP/i, DEV: /1-9|SUSP|INT/i, INL: /INLINE|STRAIN|STR\b/i, A60: /STRAIN|STR\b|XARM/i, A90: /STRAIN|STR\b|XARM/i,
+  var re = {TAP: /EXISTING|TAP/i, INT: /INT|SUSP|1-9/i, STR: /STRAIN|INLINE|XARM|STR\b/i,
     TOFF: /T-?OFF/i, TERM: /STRAIN|STR\b|TERM/i, TFO: /TFO/i, LINK: /STRAIN|INLINE|STR\b/i}[cat];
   if (!re) return S.project.catalog;
-  var l = S.project.catalog.filter(function (d) { return re.test(d) && !(cat !== 'TFO' && /TFO/i.test(d)) && !(cat !== 'TOFF' && cat !== 'TAP' && /T-?OFF/i.test(d)) && !(cat !== 'TAP' && /EXISTING/i.test(d)); });
+  var l = S.project.catalog.filter(function (d) { return re.test(d) && !(cat !== 'TFO' && /TFO/i.test(d)) && !(cat !== 'TOFF' && cat !== 'TAP' && /T-?OFF/i.test(d)) && !(cat !== 'TAP' && /EXISTING/i.test(d)) && !(cat === 'STR' && /1-9|SUSP|_INT|INT[-_]/i.test(d)); });
   return l.length ? l : S.project.catalog;
 }
 function stepState(k) {
   var D_ = D; D_._seen = D_._seen || {};
-  if (k === 'type') return D.cat && descOf(D) ? 'ok' : 'miss';
+  if (k === 'type') return D.cat ? 'ok' : 'miss';
+  if (k === 'support') return descOf(D) ? 'ok' : 'miss';
   if (k === 'pole') { if (!D.status) return 'miss'; if (D.status === 'Existing') return 'ok'; var okp = D.material && (D.material === 'Other' ? D.otherH : D.height && D.cls) && D.poles && D.foundation; return okp ? 'ok' : 'miss'; }
-  if (k === 'head') { if (!D.assembly && D.cat !== 'TAP') return 'miss'; if (D.cat === 'TFO' && !(D.kva && (D.kva !== 'Other' || D.kvaOther))) return 'miss'; return 'ok'; }
+  if (k === 'head') { if (D.cat === 'TFO' && !(D.kva && (D.kva !== 'Other' || D.kvaOther))) return 'miss'; return D_._seen.head || D.crossarm || D.insul ? 'ok' : ''; }
   if (k === 'stays') return D_._seen.stays || D.stayN || D.strut || D.flying || D.earthWire || D.earthSteel ? 'ok' : '';
-  if (k === 'photo') return D.photos.some(function (p) { return p.kind === 'general'; }) ? 'ok' : 'miss';
+  if (k === 'photo') return D.photos.length ? 'ok' : 'miss';
   return D_._seen.more ? 'ok' : '';
 }
 function goStep(k) { D._seen = D._seen || {}; D._seen[curStep] = true; curStep = k; renderForm(); var fc = $('#formcard'); if (fc.getBoundingClientRect().top < 0 || fc.getBoundingClientRect().top > innerHeight * 0.6) fc.scrollIntoView({block: 'start'}); }
@@ -396,7 +386,7 @@ function nextStep(skipDone) {
   if (skipDone) return goStep('photo');
 }
 function setCat(k) {
-  D.cat = k; if (!D.asmManual) D.assembly = CAT[k].asm;
+  D.cat = k;
   if (k === 'TAP' && !D.status) D.status = 'Existing';
   if (['TFO', 'LINK', 'TAP', 'TOFF'].indexOf(k) >= 0) D.voltage = D.voltage || lineVoltage(D.lineId);
   if (D.desc && D.desc !== '__other' && catalogFor(k).indexOf(D.desc) < 0 && catalogFor(k).length < S.project.catalog.length) D.desc = '';
@@ -404,14 +394,13 @@ function setCat(k) {
 function wireForm() {
   var f = $('#form');
   each('[data-step-tab]', function (b) { b.onclick = function () { goStep(b.dataset.stepTab); }; }, $('#steps'));
-  each('.cat', function (b) { b.onclick = function () { setCat(b.dataset.cat); showAllDesc = false; if (!D.pos && !cap) startCapture(); draftChanged(); renderForm(); }; }, f);
+  each('.cat', function (b) { b.onclick = function () { setCat(b.dataset.cat); showAllDesc = false; if (!D.pos && !cap) startCapture(); draftChanged(); goStep('support'); }; }, f);
   var tad = $('#toggleAllDesc'); if (tad) tad.onclick = function () { showAllDesc = !showAllDesc; renderForm(); };
   each('[data-seg]', function (g) {
     var name = g.dataset.seg;
     each('.opt', function (b) {
       b.onclick = function () {
         var v = b.dataset.v; if (name === 'poles' || name === 'stayN' || name === 'strut' || name === 'flying') v = +v;
-        if (name === 'assembly') D.asmManual = true;
         D[name] = v;
         if (name === 'material') { D.height = ''; D.cls = ''; if (CLASSES[v] && CLASSES[v].length === 1) D.cls = CLASSES[v][0]; if (HEIGHTS[v] && HEIGHTS[v].indexOf('12') >= 0 && !D.height) D.height = '12'; }
         draftChanged();
@@ -419,6 +408,7 @@ function wireForm() {
           var z = parseDesc(v);
           ['status', 'material', 'height', 'cls', 'poles'].forEach(function (k) { if (z[k] != null) D[k] = z[k]; });
           if (z.cat && !D.cat) setCat(z.cat);
+          D._seen = D._seen || {}; D._seen.support = true;
           if (!D.pos && !cap) startCapture();
           draftChanged(); toast(v + ': ' + [z.material, z.height && z.height + ' m', z.cls, z.poles === 2 ? 'H-pole' : z.poles && '1 pole'].filter(Boolean).join(' · '));
           return nextStep(true);
@@ -432,16 +422,6 @@ function wireForm() {
   each('[data-in]', function (e) { e.oninput = function () { D[e.dataset.in] = e.dataset.in === 'paint' ? e.value.trim().toUpperCase() : e.value; draftChanged(); refreshDesc(); }; }, f);
 }
 function refreshSteps() { each('[data-step-tab]', function (b) { var o = stepState(b.dataset.stepTab); b.className = 'step ' + (o === 'ok' ? 'ok' : o === 'miss' ? 'miss' : ''); b.querySelector('.dot').textContent = o === 'ok' ? '✓' : (STEPS.findIndex(function (s) { return s[0] === b.dataset.stepTab; }) + 1); }, $('#steps')); }
-function sameAsLast() {
-  var last = lastOfLine(D.lineId, D.id) || S.records.slice().sort(function (a, b) { return String(a.created).localeCompare(String(b.created)); }).pop();
-  if (!last) { toast('No structure recorded yet'); return; }
-  ['cat', 'desc', 'descOther', 'status', 'material', 'height', 'cls', 'otherH', 'otherCls', 'poles', 'crossarm', 'insul', 'assembly', 'asmManual', 'voltage', 'stayN', 'strut', 'flying', 'earthSteel', 'earthWire', 'foundation', 'conductor', 'opgw', 'shield', 'abs', 'dofL'].forEach(function (k) { D[k] = clone(last[k] === undefined ? null : last[k]); });
-  D._seen = {stays: true, more: true};
-  if (!D.pos && !cap) startCapture();
-  draftChanged(); curStep = 'photo'; renderForm();
-  toast('Copied from ' + last.no + ' (' + (last.cat ? CAT[last.cat].t : '') + ') — take the photo, check, save');
-}
-function renderSameLast() { var last = D.lineId ? lastOfLine(D.lineId, D.id) : null; $('#sameLastLbl').textContent = last ? '(' + last.no + ' · ' + (descOf(last) || (last.cat ? CAT[last.cat].t : '')) + ')' : ''; $('#btnSameLast').disabled = !last; }
 function refreshDesc() { var a = $('#gdesc'), b = $('#gcode'); if (a) a.textContent = descOf(D) || '—'; if (b) b.textContent = genCode(D) || '—'; }
 function missing(r) {
   var m = [];
@@ -456,30 +436,26 @@ function missing(r) {
     if (!r.poles) m.push('number of poles');
     if (!r.foundation) m.push('foundation');
   }
-  if (!r.assembly && r.cat !== 'TAP') m.push('assembly');
   if (r.cat === 'TFO' && !(r.kva && (r.kva !== 'Other' || r.kvaOther))) m.push('transformer kVA');
-  if (!r.photos.some(function (p) { return p.kind === 'general'; })) m.push('general view photo');
+  if (!r.photos.length) m.push('photo');
   return m;
 }
 function updateReq() { var m = missing(D), e = $('#formreq'); e.textContent = m.length ? m.length + ' missing' : '✓ complete'; e.className = m.length ? 'req' : 'ok'; if ($('#steps').children.length) refreshSteps(); }
 
 /* ===================================================================== photos */
-var photoKind = 'general', urlCache = {};
-function renderPhotoKinds() {
-  if (!$('#pkinds')) return;
-  var cnt = {}; D.photos.forEach(function (p) { cnt[p.kind] = (cnt[p.kind] || 0) + 1; });
-  $('#pkinds').innerHTML = PHOTO_KINDS.map(function (k) { var c = cnt[k[0]] || 0; return '<button type="button" class="pk' + (c ? ' has' : (k[2] ? ' req' : '')) + '" data-k="' + k[0] + '">📷 ' + esc(k[1]) + (c ? '<span class="c">' + c + '</span>' : '') + '</button>'; }).join('');
-  each('.pk', function (b) { b.onclick = function () { photoKind = b.dataset.k; var i = $('#photoIn'); i.value = ''; i.click(); }; }, $('#pkinds'));
-  refreshSteps(); $('#phreq').textContent = cnt.general ? D.photos.length + ' photo(s)' : 'general view required'; $('#phreq').className = cnt.general ? 'ok' : 'req';
+var urlCache = {};
+function renderPhoto() {
+  var box = $('#photobox'), p = D.photos[0];
+  $('#phreq').textContent = p ? '1 photo' : 'photo required'; $('#phreq').className = p ? 'ok' : 'req';
+  if (!box) return;
+  box.innerHTML = p ? '<figure class="onephoto"><img id="onephotoImg" alt="Structure photo"></figure><div class="btn-row" style="margin-top:8px"><button type="button" class="act" id="phTake">📷 Retake</button><button type="button" class="act ghost" id="phDel" style="flex:0 0 auto;width:auto;padding:0 14px">Remove</button></div>'
+    : '<button type="button" class="photobig" id="phTake"><span>📷</span><b>Take the photo</b><small>whole structure</small></button>';
+  if (p) photoURL(p.id).then(function (u) { var im = $('#onephotoImg'); if (u && im) im.src = u; });
+  $('#phTake').onclick = function () { var i = $('#photoIn'); i.value = ''; i.click(); };
+  var del = $('#phDel'); if (del) del.onclick = function () { if (!confirm('Remove this photo?')) return; dropDraftPhotos(); draftChanged(); renderPhoto(); refreshSteps(); };
+  refreshSteps();
 }
-function renderPhotoGrid() {
-  var g = $('#pgrid'); if (!g) return;
-  g.innerHTML = D.photos.map(function (p, i) { return '<figure><img data-ph="' + p.id + '" alt=""><figcaption>' + esc(PK[p.kind] || p.kind) + '</figcaption><button type="button" data-rm="' + i + '">×</button></figure>'; }).join('');
-  each('img[data-ph]', function (im) { photoURL(im.dataset.ph).then(function (u) { if (u) im.src = u; }); }, g);
-  each('[data-rm]', function (b) {
-    b.onclick = function () { if (!confirm('Remove this photo?')) return; var p = D.photos.splice(+b.dataset.rm, 1)[0]; if (!isPhotoInSaved(p.id)) photoDel(p.id); draftChanged(); renderPhotoGrid(); renderPhotoKinds(); };
-  }, g);
-}
+function dropDraftPhotos() { D.photos.forEach(function (q) { if (!isPhotoInSaved(q.id)) photoDel(q.id); }); D.photos = []; }
 function isPhotoInSaved(id) { return S.records.some(function (r) { return r.photos.some(function (p) { return p.id === id; }); }); }
 function photoURL(id) { if (urlCache[id]) return Promise.resolve(urlCache[id]); return photoGet(id).then(function (b) { if (!b) return null; urlCache[id] = URL.createObjectURL(b); return urlCache[id]; }); }
 function loadImage(blob) { return new Promise(function (res, rej) { var u = URL.createObjectURL(blob), i = new Image(); i.onload = function () { URL.revokeObjectURL(u); res(i); }; i.onerror = function () { URL.revokeObjectURL(u); rej(new Error('image')); }; i.src = u; }); }
@@ -494,7 +470,7 @@ function onPhoto(input) {
   var f = input.files && input.files[0]; if (!f) return;
   resizePhoto(f).then(function (b) {
     if (!b) throw new Error('photo'); var id = 'ph_' + uid();
-    return photoPut(id, b).then(function () { D.photos.push({id: id, kind: photoKind, time: new Date().toISOString(), stamped: false}); draftChanged(); renderPhotoGrid(); renderPhotoKinds(); toast((PK[photoKind] || 'Photo') + ' added'); });
+    return photoPut(id, b).then(function () { var had = D.photos.length; dropDraftPhotos(); D.photos = [{id: id, kind: 'general', time: new Date().toISOString(), stamped: false}]; draftChanged(); renderPhoto(); toast(had ? 'Photo replaced' : 'Photo added'); });
   }).catch(function () { toast('Could not read the photo'); });
 }
 
@@ -511,7 +487,11 @@ function saveStructure() {
   delete rec._seen; rec.agent = S.agent.name; rec.updated = now; rec.voltage = rec.voltage || lineVoltage(rec.lineId);
   var wasEdit = !!rec.id;
   if (!rec.id) { rec.id = 'mv_' + uid(); rec.created = now; S.records.push(rec); }
-  else { var i = S.records.findIndex(function (r) { return r.id === rec.id; }); if (i >= 0) S.records[i] = rec; else S.records.push(rec); }
+  else {
+    var i = S.records.findIndex(function (r) { return r.id === rec.id; }), old = i >= 0 ? S.records[i] : null;
+    if (i >= 0) S.records[i] = rec; else S.records.push(rec);
+    if (old) old.photos.forEach(function (p) { if (!isPhotoInSaved(p.id)) photoDel(p.id); });
+  }
   if (rec.dgps) S.lastDgps = rec.dgps;
   S.carry = {}; if ($('#repeatchk').checked) CARRY_KEYS.forEach(function (k) { S.carry[k] = rec[k]; });
   S.curLine = rec.lineId;
@@ -523,7 +503,7 @@ function newDraft(keepCarry) {
   D = blankDraft(); D.lineId = S.curLine;
   if (keepCarry && $('#repeatchk').checked && S.carry) CARRY_KEYS.forEach(function (k) { if (S.carry[k] !== undefined) D[k] = clone(S.carry[k]); });
   D.dgps = nextId(S.lastDgps) || '';
-  if (D.lineId) { D.no = nextNo(D.lineId); var last = lastOfLine(D.lineId); D.from = last ? last.id : ''; D.conductor = D.conductor || (LINE(D.lineId) || {}).cond || ''; }
+  if (D.lineId) D.no = nextNo(D.lineId);
   $('#btn_cancel').classList.add('hidden'); $('#btn_save').textContent = '💾 Save structure';
   curStep = 'type'; showAllDesc = false;
   draftChanged();
@@ -537,12 +517,9 @@ function editRecord(id) {
 function cancelEdit() { newDraft(true); renderCaptureAll(); toast('Edit cancelled'); }
 function deleteRecord(id) {
   var r = REC(id); if (!r) return;
-  var kids = S.records.filter(function (x) { return x.from === id; });
-  if (!confirm('Delete structure ' + recLabel(r) + ' (DGPS ' + (r.dgps || '—') + ') and its photos?' + (kids.length ? '\n' + kids.length + ' structure(s) use it as back structure; they will take its back structure instead.' : ''))) return;
-  kids.forEach(function (k) { k.from = r.from || ''; k.updated = new Date().toISOString(); });
+  if (!confirm('Delete structure ' + recLabel(r) + ' (DGPS ' + (r.dgps || '—') + ') and its photo?')) return;
   S.records = S.records.filter(function (x) { return x.id !== id; });
   r.photos.forEach(function (p) { photoDel(p.id); });
-  if (D.from === id) D.from = r.from || '';
   persist(); renderAll(); toast('Deleted');
 }
 
@@ -562,19 +539,19 @@ function saveLine() {
   if (S.lines.some(function (l) { return l.name.toLowerCase() === name.toLowerCase() && l.id !== lineEditing; })) { toast('A line with this name already exists'); return; }
   var o = {name: name, prefix: $('#lm_prefix').value.trim().toUpperCase(), v: $('#lm_v').value, cond: $('#lm_cond').value};
   if (lineEditing) Object.assign(LINE(lineEditing), o);
-  else { o.id = 'ln_' + uid(); o.created = new Date().toISOString(); S.lines.push(o); S.curLine = o.id; if (!D.id) { D.lineId = o.id; D.no = nextNo(o.id); D.from = ''; D.conductor = D.conductor || o.cond; } }
+  else { o.id = 'ln_' + uid(); o.created = new Date().toISOString(); S.lines.push(o); S.curLine = o.id; if (!D.id) { D.lineId = o.id; D.no = nextNo(o.id); } }
   $('#lineModal').classList.add('hidden'); persist(); renderAll(); toast(lineEditing ? 'Line updated' : 'Line created: ' + name);
 }
 function deleteLine() {
   var l = LINE(lineEditing); if (!l || lineRecs(l.id).length) return;
   if (!confirm('Delete line ' + l.name + '?')) return;
-  S.lines = S.lines.filter(function (x) { return x.id !== l.id; }); if (S.curLine === l.id) S.curLine = S.lines.length ? S.lines[0].id : null; if (D.lineId === l.id) { D.lineId = S.curLine; D.no = D.lineId ? nextNo(D.lineId) : ''; D.from = ''; }
+  S.lines = S.lines.filter(function (x) { return x.id !== l.id; }); if (S.curLine === l.id) S.curLine = S.lines.length ? S.lines[0].id : null; if (D.lineId === l.id) { D.lineId = S.curLine; D.no = D.lineId ? nextNo(D.lineId) : ''; }
   $('#lineModal').classList.add('hidden'); persist(); renderAll();
 }
 function changeLine(lid) {
   if (D.lineId === lid) return;
   D.lineId = lid; S.curLine = lid;
-  if (!D.id) { D.no = nextNo(lid); var last = lastOfLine(lid); D.from = last ? last.id : ''; }
+  if (!D.id) D.no = nextNo(lid);
   draftChanged(); renderStructHead(); renderProgress(); fitLine();
 }
 
@@ -603,19 +580,14 @@ function initMap() {
 function drawRecords() {
   if (!LMap) return; recLayer.clearLayers();
   S.records.forEach(function (r) {
-    var f = r.from ? REC(r.from) : null;
-    if (f && f.pos && r.pos) L.polyline([[f.pos.lat, f.pos.lon], [r.pos.lat, r.pos.lon]], {color: r.lineId === D.lineId ? '#f43f5e' : '#fb923c', weight: r.lineId === D.lineId ? 3 : 2, interactive: false}).addTo(recLayer);
-  });
-  S.records.forEach(function (r) {
     if (!r.pos) return;
-    var m = L.circleMarker([r.pos.lat, r.pos.lon], {radius: r.cat === 'TFO' ? 8 : 6, color: '#0f172a', weight: 1.4, fillColor: r.cat ? CAT[r.cat].c : '#94a3b8', fillOpacity: 1});
+    var m = L.circleMarker([r.pos.lat, r.pos.lon], {radius: r.cat === 'TFO' ? 8 : 6, color: '#0f172a', weight: 1.4, fillColor: r.cat && CAT[r.cat] ? CAT[r.cat].c : '#94a3b8', fillOpacity: 1});
     m.bindTooltip(String(r.no), {permanent: LMap.getZoom() >= 16, direction: 'right', className: 'ptlbl', offset: [6, 0]});
     m.bindPopup(function () {
       var div = document.createElement('div');
-      div.innerHTML = '<b>' + esc(recLabel(r)) + '</b><br>' + esc(r.cat ? CAT[r.cat].t : '') + ' · ' + esc(descOf(r)) + '<br>DGPS ' + esc(r.dgps || '—') + (spanOf(r) != null ? ' · span ' + spanOf(r).toFixed(1) + ' m' : '') +
-        '<div style="display:flex;gap:6px;margin-top:8px"><button data-a="edit" style="border:0;background:#0369a1;color:#fff;border-radius:8px;padding:7px 10px;font-weight:700">Edit</button><button data-a="from" style="border:0;background:#f1f5f9;border-radius:8px;padding:7px 10px;font-weight:700">Use as back structure</button></div>';
+      div.innerHTML = '<b>' + esc(recLabel(r)) + '</b><br>' + esc(catT(r)) + ' · ' + esc(descOf(r)) + '<br>DGPS ' + esc(r.dgps || '—') +
+        '<div style="display:flex;gap:6px;margin-top:8px"><button data-a="edit" style="border:0;background:#0369a1;color:#fff;border-radius:8px;padding:7px 10px;font-weight:700">Edit</button></div>';
       div.querySelector('[data-a=edit]').onclick = function () { LMap.closePopup(); editRecord(r.id); };
-      div.querySelector('[data-a=from]').onclick = function () { LMap.closePopup(); D.from = r.id; draftChanged(); fillFromSel(); renderSpan(); toast('Back structure: ' + recLabel(r)); };
       return div;
     });
     m.addTo(recLayer);
@@ -669,39 +641,7 @@ function toggleFs() {
   var c = $('#mapcard'), on = !c.classList.contains('fs'); c.classList.toggle('fs', on); document.body.classList.toggle('fsmap', on);
   $('#mapFs').textContent = on ? '✕ Close' : '⛶ Full screen'; setTimeout(function () { if (LMap) LMap.invalidateSize(); }, 150);
 }
-function renderLegend() { $('#legend').innerHTML = CATS.filter(function (c) { return ['TAP', 'INT', 'A60', 'TOFF', 'TFO', 'LINK'].indexOf(c.k) >= 0; }).map(function (c) { return '<span><i style="background:' + c.c + '"></i>' + esc(c.t.split(' (')[0].replace(' on existing line', '')) + '</span>'; }).join('') + '<span><i style="background:#2563eb"></i>you</span>'; }
-
-/* ===================================================================== network order, spans, stations */
-function lineOrder(lid) {
-  var rs = lineRecs(lid), ids = {}, kids = {}, size = {}, out = [], info = {}, seen = {};
-  rs.forEach(function (r) { ids[r.id] = r; });
-  rs.forEach(function (r) { if (r.from && ids[r.from]) (kids[r.from] = kids[r.from] || []).push(r); });
-  function sz(r, guard) { if (size[r.id] != null) return size[r.id]; guard = guard || {}; if (guard[r.id]) return 0; guard[r.id] = 1; var n = 1; (kids[r.id] || []).forEach(function (k) { n += sz(k, guard); }); size[r.id] = n; return n; }
-  function byMain(a, b) { return sz(b) - sz(a) || String(a.created).localeCompare(String(b.created)); }
-  function segment(start, base, hostId, queue) {
-    var cur = start, sp0 = spanOf(start), station = hostId || start.from ? base + (sp0 || 0) : 0;
-    while (cur && !seen[cur.id]) {
-      seen[cur.id] = 1; out.push(cur);
-      info[cur.id] = {station: station, span: cur === start && !hostId && !start.from ? null : spanOf(cur), branchOf: cur === start ? (hostId || (start.from && !ids[start.from] ? start.from : null)) : null};
-      var ks = (kids[cur.id] || []).filter(function (k) { return !seen[k.id]; }).sort(byMain), main = ks.shift();
-      ks.forEach(function (k) { queue.push([k, station, cur.id]); });
-      if (main) station += spanOf(main) || 0;
-      cur = main;
-    }
-  }
-  var roots = rs.filter(function (r) { return !r.from || !ids[r.from]; }).sort(function (a, b) { return (a.cat === 'TAP' ? -1 : 0) - (b.cat === 'TAP' ? -1 : 0) || String(a.created).localeCompare(String(b.created)); });
-  roots.forEach(function (r) {
-    var q = []; segment(r, 0, null, q);
-    while (q.length) { var e = q.shift(); segment(e[0], e[1], e[2], q); }
-  });
-  rs.forEach(function (r) { if (!seen[r.id]) { out.push(r); info[r.id] = {station: 0, span: spanOf(r), branchOf: null}; } });
-  out.forEach(function (r) {
-    var f = r.from ? REC(r.from) : null, ks = (kids[r.id] || []).slice().sort(byMain), n = ks[0];
-    if (f && f.pos && r.pos && n && n.pos) { var b1 = brg(f.pos.lat, f.pos.lon, r.pos.lat, r.pos.lon), b2 = brg(r.pos.lat, r.pos.lon, n.pos.lat, n.pos.lon); info[r.id].angle = ((b2 - b1 + 540) % 360) - 180; }
-  });
-  return {order: out, info: info, kids: kids};
-}
-function lineLength(lid) { return lineRecs(lid).reduce(function (a, r) { var s = spanOf(r); return a + (s || 0); }, 0); }
+function renderLegend() { $('#legend').innerHTML = CATS.filter(function (c) { return true; }).map(function (c) { return '<span><i style="background:' + c.c + '"></i>' + esc(c.t.replace(' on existing line', '')) + '</span>'; }).join('') + '<span><i style="background:#2563eb"></i>you</span>'; }
 
 /* ===================================================================== records, project, checks */
 function renderList() {
@@ -710,15 +650,15 @@ function renderList() {
   if (Array.prototype.some.call(sel.options, function (o) { return o.value === cur; })) sel.value = cur;
   var q = $('#r_search').value.trim().toLowerCase(), f = sel.value, issues = qaIssues(), html = '';
   S.lines.filter(function (l) { return !f || l.id === f; }).forEach(function (l) {
-    var lo = lineOrder(l.id), rs = lo.order.filter(function (r) { return !q || [r.no, r.paint, r.dgps, descOf(r), r.remarks, r.trfName].join(' ').toLowerCase().indexOf(q) >= 0; });
+    var rs = sortRecs(lineRecs(l.id)).filter(function (r) { return !q || [r.no, r.paint, r.dgps, descOf(r), r.remarks, r.trfName].join(' ').toLowerCase().indexOf(q) >= 0; });
     if (!rs.length) return;
-    html += '<h2>' + esc(l.name) + ' · ' + lineRecs(l.id).length + ' structures · ' + fmtD(lineLength(l.id)) + '</h2>';
+    html += '<h2>' + esc(l.name) + ' · ' + lineRecs(l.id).length + ' structures</h2>';
     html += rs.map(function (r) {
-      var iss = issues.byRec[r.id] || [], c = r.cat ? CAT[r.cat].c : '#94a3b8', inf = lo.info[r.id] || {}, sp = spanOf(r);
+      var iss = issues.byRec[r.id] || [], c = r.cat && CAT[r.cat] ? CAT[r.cat].c : '#94a3b8';
       return '<div class="rec" style="--c:' + c + '"><img class="thumb" data-ph="' + (r.photos[0] ? r.photos[0].id : '') + '" alt=""><div class="body">' +
-        '<div class="tag">' + esc(r.cat ? CAT[r.cat].t : 'No category') + (inf.branchOf ? ' · branch from ' + esc((REC(inf.branchOf) || {}).no || '') : '') + '</div>' +
+        '<div class="tag">' + esc(catT(r) || 'No category') + '</div>' +
         '<div class="id">' + esc(r.no) + ' · DGPS ' + esc(r.dgps || '—') + '</div>' +
-        '<div class="meta">' + esc(descOf(r) || '—') + '<br>' + esc(genCode(r)) + (sp != null ? '<br>span ' + sp.toFixed(1) + ' m · station ' + (inf.station || 0).toFixed(1) + ' m' : '') + (r.pos ? '<br>E ' + r.pos.x.toFixed(2) + ' N ' + r.pos.y.toFixed(2) + ' ±' + fmtAcc(r.pos.acc) + ' m' : '') + ' · ' + r.photos.length + ' photo(s)</div>' +
+        '<div class="meta">' + esc(descOf(r) || '—') + '<br>' + esc(genCode(r)) + (r.pos ? '<br>E ' + r.pos.x.toFixed(2) + ' N ' + r.pos.y.toFixed(2) + ' ±' + fmtAcc(r.pos.acc) + ' m' : '') + ' · ' + (r.photos.length ? '📷' : 'no photo') + '</div>' +
         iss.map(function (x) { return '<div class="flag ' + (x[0] === 'fix' ? 'bad' : 'warnlvl') + '" style="margin:6px 0 0;padding:5px 8px">' + esc(x[1]) + '</div>'; }).join('') +
         '<div class="tools"><button data-ed="' + r.id + '">Edit</button><button class="del" data-del="' + r.id + '">Delete</button></div></div></div>';
     }).join('');
@@ -734,7 +674,7 @@ function renderProject() {
   $('#catinfo').textContent = S.project.catalog.length + ' support descriptions.';
   $('#linesList').innerHTML = S.lines.length ? S.lines.map(function (l) {
     var n = lineRecs(l.id).length;
-    return '<div class="lnrow' + (l.id === D.lineId ? ' cur' : '') + '"><div class="nm"><b>' + esc(l.name) + '</b><span class="note">' + l.v + ' kV · ' + esc(l.cond || '') + (l.prefix ? ' · prefix ' + esc(l.prefix) : '') + ' · ' + n + ' structures · ' + fmtD(lineLength(l.id)) + '</span></div><button data-use="' + l.id + '">Use</button><button data-edl="' + l.id + '">Edit</button></div>';
+    return '<div class="lnrow' + (l.id === D.lineId ? ' cur' : '') + '"><div class="nm"><b>' + esc(l.name) + '</b><span class="note">' + l.v + ' kV · ' + esc(l.cond || '') + (l.prefix ? ' · prefix ' + esc(l.prefix) : '') + ' · ' + n + ' structures</span></div><button data-use="' + l.id + '">Use</button><button data-edl="' + l.id + '">Edit</button></div>';
   }).join('') : '<div class="note">No line yet. Create the first line of this project.</div>';
   each('[data-use]', function (b) { b.onclick = function () { if (D.id) { toast('Finish or cancel the edit first'); return; } changeLine(b.dataset.use); showTab('capture'); }; }, $('#linesList'));
   each('[data-edl]', function (b) { b.onclick = function () { openLineModal(b.dataset.edl); }; }, $('#linesList'));
@@ -763,17 +703,12 @@ function importCatalog(input) {
 function qaIssues() {
   var by = {}, all = [], dg = {}, nos = {};
   S.records.forEach(function (r) { if (r.dgps) (dg[r.dgps] = dg[r.dgps] || []).push(r); var k = r.lineId + '|' + r.no; (nos[k] = nos[k] || []).push(r); });
-  var kidsCount = {}; S.records.forEach(function (r) { if (r.from) kidsCount[r.from] = (kidsCount[r.from] || 0) + 1; });
   S.records.forEach(function (r) {
     var a = [];
     missing(r).forEach(function (m) { a.push(['fix', 'Missing ' + m]); });
     if (r.dgps && dg[r.dgps].length > 1) a.push(['fix', 'DGPS ID ' + r.dgps + ' used ' + dg[r.dgps].length + ' times']);
     if (nos[r.lineId + '|' + r.no].length > 1) a.push(['fix', 'Structure number ' + r.no + ' used ' + nos[r.lineId + '|' + r.no].length + ' times on the line']);
-    if (r.from && !REC(r.from)) a.push(['fix', 'Back structure was deleted']);
     if (r.pos && r.pos.acc > ACC_OK) a.push(['chk', 'Weak phone position ±' + fmtAcc(r.pos.acc) + ' m']);
-    var sp = spanOf(r); if (sp != null && sp > 150) a.push(['chk', 'Very long span ' + sp.toFixed(0) + ' m']); if (sp != null && sp < 5) a.push(['chk', 'Very short span ' + sp.toFixed(1) + ' m']);
-    if (!r.from && r.cat !== 'TAP' && lineRecs(r.lineId).length > 1) a.push(['chk', 'No back structure (start of a section)']);
-    if ((r.cat === 'INT' || r.cat === 'DEV' || r.cat === 'INL') && (kidsCount[r.id] || 0) > 1) a.push(['chk', 'Two spans leave this structure — should it be a T-off?']);
     if (a.length) { by[r.id] = a; a.forEach(function (x) { all.push([x[0], x[1], r]); }); }
   });
   return {byRec: by, all: all};
@@ -836,7 +771,7 @@ function scopeRecords() {
   var sc = $('#exScope').value, keep = {};
   S.records.forEach(function (r) { if (sc === 'all' || (sc === 'new' && (!r.exportedAt || r.exportedAt < r.updated)) || (sc === 'line' && r.lineId === D.lineId)) keep[r.id] = 1; });
   var out = [];
-  S.lines.forEach(function (l) { lineOrder(l.id).order.forEach(function (r) { if (keep[r.id]) out.push(r); }); });
+  S.lines.forEach(function (l) { sortRecs(lineRecs(l.id)).forEach(function (r) { if (keep[r.id]) out.push(r); }); });
   S.records.forEach(function (r) { if (keep[r.id] && out.indexOf(r) < 0) out.push(r); });
   return out;
 }
@@ -850,7 +785,7 @@ function qtyRow(r) {
     if (r.material !== 'Other' && STAKE_POLES.indexOf(key) >= 0) q[key] = r.poles || 1; else if (key) q['Other pole'] = (r.poles || 1) + ' x ' + (r.material || '') + ' ' + key;
     if (r.poles === 2) q['H-Poles'] = 1; else if (r.poles === 1) q['1P +Xarm'] = 1;
   }
-  if (r.assembly) q[r.assembly] = 1;
+  var asm = asmOf(r); if (asm) q[asm] = 1;
   if (r.abs) q.ABS = 1; if (r.dofL) q[vk + 'kV DOF (set of 3)_LINK'] = 1; if (r.absf) q[vk + 'kV ABS+FUSES'] = 1; if (r.recl) q[vk + 'kV AUTO RECL'] = 1; if (r.lbs) q[vk + 'kV LOAD BRK'] = 1;
   if (r.sax) q[vk === '15' ? '15kV SA Mounted on Xarm_Link' : '30 kV SA Mounted on Xarm_Link'] = 1;
   if (r.earthSteel) q['Earth Steel pole'] = 1; if (r.earthWire) q['Earth grd wire'] = 1;
@@ -858,22 +793,22 @@ function qtyRow(r) {
   if (r.foundation) q.Foundation = r.foundation;
   return q;
 }
-function photoName(r, p, i) { var l = LINE(r.lineId); return safe(l ? l.name : 'line') + '_' + safe(r.no) + '_DGPS-' + safe(r.dgps || 'NA') + '_' + safe(p.kind) + '_' + (i + 1) + '.jpg'; }
+function photoName(r, p, i) { var l = LINE(r.lineId); return safe(l ? l.name : 'line') + '_' + safe(r.no) + '_DGPS-' + safe(r.dgps || 'NA') + (r.photos.length > 1 ? '_' + safe(p.kind) + '_' + (i + 1) : '') + '.jpg'; }
+function catT(r) { return r.cat && CAT[r.cat] ? CAT[r.cat].t : (r.cat || ''); }
+function lineCond(r) { var l = LINE(r.lineId); return (l && l.cond) || r.conductor || ''; }
 function stakingCSV(rs) {
-  var infos = {}; S.lines.forEach(function (l) { var lo = lineOrder(l.id); for (var k in lo.info) infos[k] = lo.info[k]; });
-  var head = ['N°', 'Project', 'District', 'Line', 'Structure Number', 'Number painted', 'DGPS point ID', 'Back structure', 'Branch from', 'Station (m)', 'Back span (m)', 'Line angle (deg)',
+  var head = ['N°', 'Project', 'District', 'Line', 'Structure Number', 'Number painted', 'DGPS point ID',
     'Phone X (TM)', 'Phone Y (TM)', 'Phone accuracy (m)', 'Satellite fixes', 'Phone lat', 'Phone lon',
-    'Structure Description', 'Structure Comment 2 (survey code)', 'Category', 'Pole status', 'Material', 'Height (m)', 'Class', 'Number of poles', 'Assembly', 'Cross-arm', 'Insulators', 'Voltage (kV)'].concat(QTY,
-    ['Conductor (back span)', 'OPGW', 'Shield wire', 'Transformer name', 'MV fuse (A)', 'Earth resistance (ohm)', 'TFO serial', 'TFO make', 'Observations', 'Remarks', 'Photos', 'Photo files', 'Surveyor', 'Saved at', 'Record ID']);
+    'Structure Description', 'Structure Comment 2 (survey code)', 'Category', 'Pole status', 'Material', 'Height (m)', 'Class', 'Number of poles', 'Assembly (strain: from DGPS angle)', 'Cross-arm', 'Insulators', 'Voltage (kV)'].concat(QTY,
+    ['Line conductor', 'Transformer name', 'MV fuse (A)', 'Earth resistance (ohm)', 'TFO serial', 'TFO make', 'Observations', 'Remarks', 'Photos', 'Photo files', 'Surveyor', 'Saved at', 'Record ID']);
   var rows = [head.map(csvCell).join(',')];
   rs.forEach(function (r, i) {
-    var l = LINE(r.lineId), f = r.from ? REC(r.from) : null, inf = infos[r.id] || {}, q = qtyRow(r), bo = inf.branchOf ? REC(inf.branchOf) : null;
-    var row = [i + 1, S.project.name, S.project.district, l ? l.name : '', r.no, r.paint, r.dgps, f ? f.no + (f.lineId !== r.lineId ? ' (' + ((LINE(f.lineId) || {}).name || '') + ')' : '') : '', bo ? bo.no : '',
-      inf.station != null ? inf.station.toFixed(2) : '', spanOf(r) != null ? spanOf(r).toFixed(2) : '', inf.angle != null ? inf.angle.toFixed(1) : '',
+    var l = LINE(r.lineId), q = qtyRow(r);
+    var row = [i + 1, S.project.name, S.project.district, l ? l.name : '', r.no, r.paint, r.dgps,
       r.pos ? r.pos.x.toFixed(3) : '', r.pos ? r.pos.y.toFixed(3) : '', r.pos ? r.pos.acc : '', r.pos ? r.pos.n : '', r.pos ? r.pos.lat.toFixed(8) : '', r.pos ? r.pos.lon.toFixed(8) : '',
-      descOf(r), genCode(r), r.cat ? CAT[r.cat].t : '', r.status, r.material, poleHeight(r), poleClass(r), r.poles || '', r.assembly, r.crossarm, r.insul, r.voltage];
+      descOf(r), genCode(r), catT(r), r.status, r.material, poleHeight(r), poleClass(r), r.poles || '', asmOf(r), r.crossarm, r.insul, r.voltage];
     QTY.forEach(function (k) { row.push(q[k] != null ? q[k] : ''); });
-    row.push(r.conductor, r.opgw ? 1 : '', r.shield ? 1 : '', r.trfName, r.fuseA, r.earthOhm, r.tfoSerial, r.tfoBrand, r.obs.join('; '), r.remarks, r.photos.length, r.photos.map(function (p, j) { return photoName(r, p, j); }).join(' | '), r.agent, stampTime(r.updated), r.id);
+    row.push(lineCond(r), r.trfName, r.fuseA, r.earthOhm, r.tfoSerial, r.tfoBrand, r.obs.join('; '), r.remarks, r.photos.length, r.photos.map(function (p, j) { return photoName(r, p, j); }).join(' | '), r.agent, stampTime(r.updated), r.id);
     rows.push(row.map(csvCell).join(','));
   });
   return '﻿' + rows.join('\r\n');
@@ -881,7 +816,7 @@ function stakingCSV(rs) {
 function stampLines(r, p) {
   var l = LINE(r.lineId), g = r.pos;
   return [(l ? l.name : '') + '  ·  Str. ' + r.no + '  ·  DGPS ' + (r.dgps || '—'),
-    (descOf(r) || '') + '  ·  ' + (r.cat ? CAT[r.cat].t : '') + '  ·  ' + (PK[p.kind] || p.kind),
+    (descOf(r) || '') + '  ·  ' + catT(r) + (r.photos.length > 1 ? '  ·  ' + (PK[p.kind] || p.kind) : ''),
     g ? 'E ' + g.x.toFixed(2) + '  N ' + g.y.toFixed(2) + '  (TM Rwanda, phone ±' + fmtAcc(g.acc) + ' m)' : 'No phone position',
     stampTime(p.time) + '  ·  ' + (S.project.name ? S.project.name + '  ·  ' : '') + 'Agent: ' + (r.agent || '')];
 }
@@ -902,27 +837,24 @@ function kmlDoc(rs, names, prefix) {
   function kc(hex) { hex = hex.replace('#', ''); return 'ff' + hex.slice(4, 6) + hex.slice(2, 4) + hex.slice(0, 2); }
   var k = '<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>' + esc((S.project.name || 'WK MV As-Built') + ' · ' + S.agent.name + ' · ' + stampTime().slice(0, 16)) + '</name>';
   CATS.forEach(function (c) { k += '<Style id="' + c.k + '"><IconStyle><color>' + kc(c.c) + '</color><scale>0.9</scale><Icon><href>http://maps.google.com/mapfiles/kml/shapes/placemark_circle.png</href></Icon></IconStyle><LabelStyle><scale>0.75</scale></LabelStyle></Style>'; });
-  k += '<Style id="X"><IconStyle><scale>0.9</scale><Icon><href>http://maps.google.com/mapfiles/kml/shapes/placemark_circle.png</href></Icon></IconStyle></Style><Style id="span"><LineStyle><color>ff3c3cf4</color><width>2.5</width></LineStyle></Style>';
-  var inScope = {}; rs.forEach(function (r) { inScope[r.id] = 1; });
+  k += '<Style id="X"><IconStyle><scale>0.9</scale><Icon><href>http://maps.google.com/mapfiles/kml/shapes/placemark_circle.png</href></Icon></IconStyle></Style>';
   S.lines.forEach(function (l) {
     var lr = rs.filter(function (r) { return r.lineId === l.id; }); if (!lr.length) return;
-    k += '<Folder><name>' + esc(l.name) + ' (' + lr.length + ')</name><Folder><name>Spans</name>';
-    lr.forEach(function (r) { var f = r.from ? REC(r.from) : null; if (f && f.pos && r.pos) k += '<Placemark><name>' + esc(f.no + ' → ' + r.no) + ' (' + spanOf(r).toFixed(1) + ' m)</name><styleUrl>#span</styleUrl><LineString><tessellate>1</tessellate><coordinates>' + f.pos.lon + ',' + f.pos.lat + ',0 ' + r.pos.lon + ',' + r.pos.lat + ',0</coordinates></LineString></Placemark>'; });
-    k += '</Folder><Folder><name>Structures</name>';
+    k += '<Folder><name>' + esc(l.name) + ' (' + lr.length + ')</name>';
     lr.forEach(function (r) {
-      if (!r.pos) return; var f = r.from ? REC(r.from) : null;
-      var rows = [['Line', l.name], ['Structure', r.no + (r.paint ? ' (painted ' + r.paint + ')' : '')], ['DGPS point ID', r.dgps || '—'], ['Back structure', f ? f.no + (spanOf(r) != null ? ' · span ' + spanOf(r).toFixed(1) + ' m' : '') : '—'],
-        ['Category', r.cat ? CAT[r.cat].t : ''], ['Support description', descOf(r)], ['Survey code', genCode(r)],
-        ['Pole', [r.status, r.material, poleHeight(r) && poleHeight(r) + ' m', poleClass(r), r.poles && r.poles + ' pole(s)'].filter(Boolean).join(' · ')], ['Assembly', r.assembly], ['Cross-arm / insulators', [r.crossarm, r.insul].filter(Boolean).join(' · ')],
+      if (!r.pos) return;
+      var rows = [['Line', l.name], ['Structure', r.no + (r.paint ? ' (painted ' + r.paint + ')' : '')], ['DGPS point ID', r.dgps || '—'],
+        ['Category', catT(r)], ['Support description', descOf(r)], ['Survey code', genCode(r)],
+        ['Pole', [r.status, r.material, poleHeight(r) && poleHeight(r) + ' m', poleClass(r), r.poles && r.poles + ' pole(s)'].filter(Boolean).join(' · ')], ['Assembly', asmOf(r) || 'strain — from the DGPS angle (office)'], ['Cross-arm / insulators', [r.crossarm, r.insul].filter(Boolean).join(' · ')],
         ['Stays', [r.stayN && r.stayN + ' normal', r.strut && r.strut + ' strut', r.flying && r.flying + ' flying'].filter(Boolean).join(', ') || '—'], ['Earthing', [r.earthSteel && 'steel pole', r.earthWire && 'ground wire'].filter(Boolean).join(', ') || '—'],
-        ['Foundation', r.foundation], ['Conductor', (r.conductor || '') + (r.opgw ? ' + OPGW' : '')], ['Phone position', 'E ' + r.pos.x.toFixed(2) + ' N ' + r.pos.y.toFixed(2) + ' ±' + fmtAcc(r.pos.acc) + ' m'],
+        ['Foundation', r.foundation], ['Line conductor', lineCond(r)], ['Phone position', 'E ' + r.pos.x.toFixed(2) + ' N ' + r.pos.y.toFixed(2) + ' ±' + fmtAcc(r.pos.acc) + ' m'],
         ['Observations', r.obs.join(', ')], ['Remarks', r.remarks], ['Surveyor', r.agent + ' · ' + stampTime(r.updated)]];
       if (r.cat === 'TFO') rows.splice(5, 0, ['Transformer', [r.trfName, (r.kva === 'Other' ? r.kvaOther : r.kva) + ' kVA', r.voltage + ' kV', r.tfoSerial && 'S/N ' + r.tfoSerial].filter(Boolean).join(' · ')]);
       var html = '<table border="1" cellpadding="3" style="border-collapse:collapse;font-family:Arial;font-size:12px">' + rows.map(function (x) { return '<tr><td><b>' + esc(x[0]) + '</b></td><td>' + esc(x[1]) + '</td></tr>'; }).join('') + '</table>';
       html += r.photos.map(function (p, j) { var n = names[r.id + ':' + j]; return n ? '<br><img src="' + prefix + n + '" width="420">' : ''; }).join('');
       k += '<Placemark><name>' + esc(r.no) + ' / ' + esc(r.dgps || 'NA') + '</name><styleUrl>#' + (r.cat || 'X') + '</styleUrl><description><![CDATA[' + html + ']]></description><Point><coordinates>' + r.pos.lon + ',' + r.pos.lat + ',0</coordinates></Point></Placemark>';
     });
-    k += '</Folder></Folder>';
+    k += '</Folder>';
   });
   return k + '</Document></kml>';
 }
@@ -944,8 +876,7 @@ function exportName(ext) { return 'WK_MV_' + safe(S.project.name || 'project') +
 function markExported(rs) { var t = new Date().toISOString(); rs.forEach(function (r) { r.exportedAt = t; }); persist(); renderCounts(); }
 function backupObj(rs, names) {
   var lids = {}; rs.forEach(function (r) { lids[r.lineId] = 1; });
-  var need = {}; rs.forEach(function (r) { var f = r.from ? REC(r.from) : null; if (f) need[f.lineId] = 1; });
-  return {app: APP_NAME, build: BUILD, exported: new Date().toISOString(), agent: S.agent, project: S.project, lines: S.lines.filter(function (l) { return lids[l.id] || need[l.id]; }), records: rs, photoFiles: names || {}};
+  return {app: APP_NAME, build: BUILD, exported: new Date().toISOString(), agent: S.agent, project: S.project, lines: S.lines.filter(function (l) { return lids[l.id]; }), records: rs, photoFiles: names || {}};
 }
 function exportPackage() {
   var rs = scopeRecords(); if (!rs.length) { toast('Nothing to export'); return; }
@@ -954,7 +885,7 @@ function exportPackage() {
     var files = [{name: 'staking.csv', data: enc.encode(stakingCSV(rs))}, {name: 'photos.csv', data: enc.encode(ph.csv)},
       {name: 'Google_Earth.kml', data: enc.encode(kmlDoc(rs, ph.names, 'photos/'))},
       {name: 'backup.wkmv.json', data: enc.encode(JSON.stringify(backupObj(rs, ph.names)))},
-      {name: 'README.txt', data: enc.encode('WK MV As-Built package\r\nProject: ' + S.project.name + '\r\nDistrict: ' + S.project.district + '\r\nSurveyor: ' + S.agent.name + '\r\nExported: ' + stampTime() + '\r\nStructures: ' + rs.length + '\r\n\r\nstaking.csv       one row per structure, in line order (sections from tap to end, then branches): stations, back spans, line angles from the phone positions, staking-table quantity columns\r\nphotos.csv        one row per photo\r\nphotos/           stamped photos\r\nGoogle_Earth.kml  open after extracting the ZIP (photos load from photos/)\r\nbackup.wkmv.json  restore in the app (Export > Restore)\r\n\r\nPhone coordinates are TM Rwanda (ITRF2005). The DGPS point ID links each structure to the DGPS survey, which gives the final coordinates.\r\n')}];
+      {name: 'README.txt', data: enc.encode('WK MV As-Built package\r\nProject: ' + S.project.name + '\r\nDistrict: ' + S.project.district + '\r\nSurveyor: ' + S.agent.name + '\r\nExported: ' + stampTime() + '\r\nStructures: ' + rs.length + '\r\n\r\nstaking.csv       one row per structure, by line and structure number, with the staking-table quantity columns. Strain assemblies (in-line / 10-60 / 60-90) are left for the office: compute the line angle from the DGPS points.\r\nphotos.csv        one row per photo\r\nphotos/           one stamped photo per structure\r\nGoogle_Earth.kml  open after extracting the ZIP (photos load from photos/)\r\nbackup.wkmv.json  restore in the app (Export > Restore)\r\n\r\nPhone coordinates are TM Rwanda (ITRF2005). The DGPS point ID links each structure to the DGPS survey, which gives the final coordinates.\r\n')}];
     ph.files.forEach(function (f) { files.push({name: 'photos/' + f.name, data: f.data}); });
     download(zipStore(files), exportName('zip')); markExported(rs);
     st.textContent = 'Package exported: ' + rs.length + ' structures, ' + ph.files.length + ' photos. Keep the data on the phone until the supervisor confirms.';
@@ -986,6 +917,7 @@ function restoreFile(input) {
     if (b.project && b.project.catalog) { var seen = {}; S.project.catalog.concat(b.project.catalog).forEach(function (c) { seen[c] = 1; }); S.project.catalog = Object.keys(seen); }
     var added = 0, updated = 0, chain = Promise.resolve();
     b.records.forEach(function (r) {
+      migrateRec(r);
       r.photos = (r.photos || []).map(function (p, j) { var n = b.photoFiles && b.photoFiles[r.id + ':' + j], blob = n && byName[n]; if (blob) { chain = chain.then(function () { return photoPut(p.id, blob); }); return Object.assign({}, p, {stamped: true}); } return p; });
       var have = REC(r.id);
       if (!have) { S.records.push(r); added++; } else if ((r.updated || '') > (have.updated || '')) { Object.assign(have, r); updated++; }
@@ -994,10 +926,10 @@ function restoreFile(input) {
   }).catch(function (e) { alert('Restore failed: ' + (e && e.message || e)); });
 }
 function renderCounts() {
-  var rs = S.records, n = rs.filter(function (r) { return !r.exportedAt || r.exportedAt < r.updated; }).length, ph = rs.reduce(function (a, r) { return a + r.photos.length; }, 0), km = S.lines.reduce(function (a, l) { return a + lineLength(l.id); }, 0);
+  var rs = S.records, n = rs.filter(function (r) { return !r.exportedAt || r.exportedAt < r.updated; }).length, ph = rs.reduce(function (a, r) { return a + r.photos.length; }, 0);
   var cats = {}; rs.forEach(function (r) { cats[r.cat || '—'] = (cats[r.cat || '—'] || 0) + 1; });
-  $('#counts').innerHTML = '<div class="cnt"><span>Structures recorded</span><b>' + rs.length + '</b></div><div class="cnt"><span>Line length (phone positions)</span><b>' + fmtD(km) + '</b></div><div class="cnt"><span>Photos</span><b>' + ph + '</b></div><div class="cnt"><span>Not yet exported</span><b style="color:' + (n ? 'var(--poor)' : 'var(--good)') + '">' + n + '</b></div>' +
-    '<div class="note" style="margin-top:8px">' + Object.keys(cats).map(function (k) { return (CAT[k] ? CAT[k].t : 'No category') + ': ' + cats[k]; }).join(' · ') + '</div>';
+  $('#counts').innerHTML = '<div class="cnt"><span>Structures recorded</span><b>' + rs.length + '</b></div><div class="cnt"><span>Photos</span><b>' + ph + '</b></div><div class="cnt"><span>Not yet exported</span><b style="color:' + (n ? 'var(--poor)' : 'var(--good)') + '">' + n + '</b></div>' +
+    '<div class="note" style="margin-top:8px">' + Object.keys(cats).map(function (k) { return (CAT[k] ? CAT[k].t : k === '—' ? 'No category' : k) + ': ' + cats[k]; }).join(' · ') + '</div>';
   var b = $('#n_send'); b.textContent = n; b.style.display = n ? '' : 'none'; b.style.background = n ? 'var(--poor)' : '';
   renderStorage();
 }
@@ -1020,7 +952,7 @@ function showTab(t) {
 }
 function renderProgress() {
   var l = LINE(D.lineId), today = new Date().toISOString().slice(0, 10), td = S.records.filter(function (r) { return String(r.created).slice(0, 10) === today; }).length;
-  $('#progress').textContent = (l ? l.name + ' · ' + lineRecs(l.id).length + ' str. · ' + fmtD(lineLength(l.id)) + ' · ' : '') + 'today ' + td + ' · total ' + S.records.length;
+  $('#progress').textContent = (l ? l.name + ' · ' + lineRecs(l.id).length + ' str. · ' : '') + 'today ' + td + ' · total ' + S.records.length;
   $('#zonelbl').textContent = [S.project.name, S.project.district].filter(Boolean).join(' · ').toUpperCase() || 'MV LINE AS-BUILT';
   $('#n_all').textContent = S.records.length;
 }
@@ -1046,12 +978,10 @@ function init() {
   $('#lm_ok').onclick = saveLine; $('#lm_cancel').onclick = function () { $('#lineModal').classList.add('hidden'); }; $('#lm_del').onclick = deleteLine;
   $('#f_no').oninput = function () { D.no = $('#f_no').value.trim().toUpperCase(); draftChanged(); renderCapWarn(); $('#selreq').textContent = D.no ? '✓' : 'required'; $('#selreq').className = D.no ? 'ok' : 'req'; };
   $('#f_dgps').oninput = function () { D.dgps = $('#f_dgps').value.trim().toUpperCase(); draftChanged(); renderCapWarn(); };
-  $('#f_from').onchange = function () { D.from = $('#f_from').value; draftChanged(); renderSpan(); };
   $('#photoIn').onchange = function () { onPhoto($('#photoIn')); };
   $('#btn_save').onclick = saveStructure; $('#btn_cancel').onclick = cancelEdit;
   $('#stepPrev').onclick = function () { var i = STEPS.findIndex(function (s) { return s[0] === curStep; }); if (i > 0) goStep(STEPS[i - 1][0]); };
   $('#stepNext').onclick = function () { var i = STEPS.findIndex(function (s) { return s[0] === curStep; }); if (i === STEPS.length - 1) saveStructure(); else goStep(STEPS[i + 1][0]); };
-  $('#btnSameLast').onclick = sameAsLast;
   var mapOn = true; try { mapOn = localStorage.getItem('wkmv.map') !== '0'; } catch (e) {}
   function applyMap() { $('#mapbody').style.display = mapOn ? '' : 'none'; $('#mapToggle').textContent = mapOn ? '▾ Map' : '▸ Map'; $('#mapToggle').setAttribute('aria-pressed', mapOn); if (mapOn) setTimeout(function () { initMap(); if (LMap) LMap.invalidateSize(); }, 60); }
   $('#mapToggle').onclick = function () { mapOn = !mapOn; try { localStorage.setItem('wkmv.map', mapOn ? '1' : '0'); } catch (e) {} applyMap(); }; applyMap();
@@ -1085,6 +1015,7 @@ function init() {
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(function () {});
   renderLegend();
   if (S.draft) D = Object.assign(blankDraft(), S.draft); else newDraft(false);
+  if (!D.id) { delete D.assembly; delete D.asmManual; delete D.from; }
   if (D.lineId && !LINE(D.lineId)) D.lineId = S.lines.length ? S.lines[0].id : null;
   if (D.lineId && !D.no && !D.id) D.no = nextNo(D.lineId);
   if (D.id) { $('#btn_cancel').classList.remove('hidden'); $('#btn_save').textContent = '💾 Update structure'; }

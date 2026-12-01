@@ -227,6 +227,20 @@
   .lnrow .nm b{display:block}
   .lnrow button{border:0;background:#f1f5f9;border-radius:8px;padding:8px 10px;font-size:12.5px;font-weight:700;color:#334155}
   .lnrow.cur{background:#f0f9ff;border-radius:10px;padding:10px 8px}
+  .ring.sm{width:62px;height:62px}.ring.sm::after{inset:6px}.ring.sm b{font-size:14px}.ring.sm small{font-size:9px}
+  .posrow{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;margin-top:10px;padding:8px;border:1px solid var(--line);border-radius:12px;background:#f8fafc}
+  .posbtns{display:flex;flex-direction:column;gap:6px}.posbtns .act{padding:10px 12px;font-size:14px;width:auto}
+  .steps{display:flex;gap:6px;overflow-x:auto;padding:10px 10px 0;border-bottom:1px solid var(--line);background:#f8fafc;scrollbar-width:none}
+  .steps::-webkit-scrollbar{display:none}
+  .step{flex:0 0 auto;border:0;background:none;padding:8px 10px 10px;font-weight:800;font-size:13px;color:#64748b;border-bottom:3px solid transparent;display:flex;align-items:center;gap:6px;white-space:nowrap}
+  .step .dot{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;font-size:11px;background:#e2e8f0;color:#475569}
+  .step.ok .dot{background:var(--good);color:#fff}.step.miss .dot{background:#fee2e2;color:var(--poor)}
+  .step[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent2)}
+  #formreq,#phreq,#posreq{display:none!important}
+  .stepnav{display:grid;grid-template-columns:1fr 2fr;gap:8px;margin-top:14px}
+  .chips5 .opt{min-width:52px;text-align:center;font:800 17px var(--mono)}
+  .sumline{font-size:13px;background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46;border-radius:10px;padding:8px 10px;margin-bottom:10px}
+  .linkbtn{border:0;background:none;color:var(--accent);font-weight:700;font-size:13px;padding:4px 0}
 </style>
 </head>
 <body>
@@ -294,70 +308,52 @@
   <section id="tab-capture">
     <div class="card flush" id="mapcard">
       <div class="mapbar">
+        <button id="mapToggle" aria-pressed="true">▾ Map</button>
         <button id="mapMe" aria-pressed="false">◎ Me</button>
         <button id="mapFit">↔ Line</button>
-        <button id="mapFs">⛶ Full screen</button>
-        <button id="mapSave">⬇ Save this view offline</button>
+        <button id="mapFs">⛶</button>
+        <button id="mapSave">⬇ Offline</button>
         <span class="netpill" id="netPill">…</span>
       </div>
-      <div id="map"></div>
-      <div class="legend" id="legend"></div>
-      <div class="pad mapnote" style="padding-top:0"><p class="note" id="mapnote" style="margin:0">Tap a recorded structure to edit it or to use it as the back structure. Before going to the field, open the map on the work area with Wi-Fi and use “Save this view offline”.</p></div>
-    </div>
-
-    <div class="card flush">
-      <div class="ch"><span class="n">1</span> Line &amp; structure <span class="req" id="selreq">required</span></div>
-      <div class="pad">
-        <div class="field"><label for="lineSel">Line</label>
-          <div style="display:flex;gap:6px"><select id="lineSel" style="flex:1;min-width:0"></select><button class="act ghost" id="btnNewLine" style="width:auto;padding:0 14px">＋ New</button></div></div>
-        <div class="grid2">
-          <div class="field"><label for="f_no">Structure number</label><input id="f_no" class="big" autocomplete="off" autocapitalize="characters"></div>
-          <div class="field"><label for="f_paint">Number painted on pole <em>if any</em></label><input id="f_paint" class="big" autocomplete="off" autocapitalize="characters" placeholder="—"></div>
-        </div>
-        <div class="field"><label for="f_from">Back structure <em>— the structure this span comes from (builds the span)</em></label><select id="f_from"></select></div>
-        <div id="spaninfo" class="note"></div>
+      <div id="mapbody">
+        <div id="map"></div>
+        <div class="legend" id="legend"></div>
+        <div class="pad mapnote" style="padding-top:0"><p class="note" id="mapnote" style="margin:0">Tap a structure to edit it or use it as back structure. “⬇ Offline” saves the map shown, with Wi-Fi, before going to the field.</p></div>
       </div>
     </div>
 
-    <div class="card flush">
-      <div class="ch"><span class="n">2</span> Position — TM Rwanda <span class="req" id="posreq">required</span></div>
-      <div class="pad">
-        <div class="field"><label for="f_dgps">DGPS point ID <em>as stored on the receiver</em></label><input id="f_dgps" class="big" autocomplete="off" autocapitalize="characters" placeholder="e.g. P125"></div>
-        <div class="cap">
-          <div class="ring" id="ring"><div><b id="ringVal">—</b><small id="ringSub">not captured</small></div></div>
-          <div class="capinfo">
-            <div class="st" id="capState">No position yet</div>
-            <div class="mono" id="capXY">E —  ·  N —</div>
-            <div id="capMeta" style="font-size:12px;color:var(--muted);margin-top:2px"></div>
-          </div>
+    <div class="card flush" id="pointcard">
+      <div class="ch"><span class="n">●</span> Point <span class="req" id="selreq">required</span></div>
+      <div class="pad" style="padding-bottom:10px">
+        <div class="field" style="margin-bottom:8px"><div style="display:flex;gap:6px"><select id="lineSel" style="flex:1;min-width:0" aria-label="Line"></select><button class="act ghost" id="btnNewLine" style="width:auto;padding:0 12px">＋ Line</button></div></div>
+        <div class="grid2" style="gap:8px">
+          <div class="field" style="margin:0"><label for="f_no">Structure</label><input id="f_no" class="big" autocomplete="off" autocapitalize="characters"></div>
+          <div class="field" style="margin:0"><label for="f_dgps">DGPS point ID</label><input id="f_dgps" class="big" autocomplete="off" autocapitalize="characters" placeholder="P125"></div>
         </div>
-        <div class="row2">
-          <button class="act" id="capBtn">🛰 Capture position</button>
-          <button class="act warn hidden" id="useBtn" style="flex:0 0 auto;width:auto">Use now</button>
+        <div class="field" style="margin:8px 0 0"><label for="f_from">Back structure <em>(span comes from)</em></label><select id="f_from"></select></div>
+        <div id="spaninfo" class="note" style="margin-top:4px"></div>
+        <div class="posrow">
+          <div class="ring sm" id="ring"><div><b id="ringVal">—</b><small id="ringSub"></small></div></div>
+          <div class="capinfo"><div class="st" id="capState">No position yet</div><div class="mono" id="capXY">E —  ·  N —</div><div id="capMeta" style="font-size:11.5px;color:var(--muted)"></div></div>
+          <div class="posbtns"><button class="act" id="capBtn">🛰 GPS</button><button class="act warn hidden" id="useBtn">Use</button></div>
         </div>
+        <span class="hidden" id="posreq"></span>
         <div id="capwarn"></div>
-        <div class="tip">The DGPS gives the final coordinates; the phone position checks them, builds the spans and places the photos. Stand at the foot of the pole and hold the phone still: the app averages satellite fixes (stops at ±3 m, or 60 s) and ignores network positions.</div>
+        <button class="act ghost" id="btnSameLast" style="margin-top:10px">⧉ Same as last structure <span class="note" id="sameLastLbl" style="margin-left:4px"></span></button>
       </div>
     </div>
 
     <div class="card formcard flush" id="formcard">
-      <div class="ch"><span class="n">3</span> As-built details <span class="req" id="formreq"></span></div>
-      <div class="pad">
-        <label style="display:flex;align-items:center;gap:10px;font-size:13px;color:var(--ink);font-weight:600;margin-bottom:10px">
-          <input type="checkbox" id="repeatchk" checked style="width:20px;height:20px;flex:0 0 auto"> Repeat support, cross-arm, foundation and conductor from the last structure
-        </label>
+      <div class="steps" id="steps"></div>
+      <div class="pad" style="padding-top:12px">
         <div id="form"></div>
+        <div class="stepnav"><button class="act ghost" id="stepPrev">‹ Back</button><button class="act dark" id="stepNext">Next ›</button></div>
+        <label style="display:flex;align-items:center;gap:10px;font-size:12.5px;color:var(--muted);font-weight:600;margin-top:12px">
+          <input type="checkbox" id="repeatchk" checked style="width:18px;height:18px;flex:0 0 auto"> After saving, keep support, cross-arm, foundation and conductor
+        </label>
       </div>
-    </div>
-
-    <div class="card flush">
-      <div class="ch"><span class="n">4</span> Photos <span class="req" id="phreq">general view required</span></div>
-      <div class="pad">
-        <div class="pkinds" id="pkinds"></div>
-        <div class="pgrid" id="pgrid"></div>
-        <input type="file" id="photoIn" accept="image/*" capture="environment" class="hidden">
-        <p class="note" style="margin:10px 0 0">Each photo is stamped with the line, the structure, the DGPS point ID, the coordinates, the date and your name when you export.</p>
-      </div>
+      <input type="file" id="photoIn" accept="image/*" capture="environment" class="hidden">
+      <span class="hidden" id="formreq"></span><span class="hidden" id="phreq"></span>
     </div>
   </section>
 

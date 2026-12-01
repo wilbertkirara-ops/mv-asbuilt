@@ -4,7 +4,7 @@
    pole, assembly, equipment, stays, earthing, foundation, conductor, observations, photos) is recorded here and
    linked to the DGPS point ID. No project data is built in: lines and support descriptions belong to each project. */
 'use strict';
-var BUILD = '2026-12-01-mv2', APP_NAME = 'WK MV As-Built', KEY = 'wkmv.v1';
+var BUILD = '2026-12-01-mv3', APP_NAME = 'WK MV As-Built', KEY = 'wkmv.v1';
 
 /* ===================================================================== lists */
 var CATS = [
@@ -268,7 +268,7 @@ function fillFromSel() {
 }
 function renderStructHead() {
   fillLineSel(); fillFromSel();
-  $('#f_no').value = D.no || ''; $('#f_paint').value = D.paint || ''; $('#f_dgps').value = D.dgps || '';
+  $('#f_no').value = D.no || ''; $('#f_dgps').value = D.dgps || ''; renderSameLast();
   var ok = D.lineId && D.no; $('#selreq').textContent = ok ? '✓' : 'required'; $('#selreq').className = ok ? 'ok' : 'req';
   renderSpan();
 }
@@ -302,86 +302,146 @@ function inputHTML(id, key, label, attrs) { return '<div class="field"><label fo
 function catSVG(c) { return '<svg viewBox="0 0 24 24"><path d="' + c.ic + '" stroke-linecap="round" stroke-linejoin="round"/></svg>'; }
 
 function renderForm() {
-  var h = '';
-  h += '<div class="fsec">Structure category</div><div class="cats">' + CATS.map(function (c) { return '<button type="button" class="cat" data-cat="' + c.k + '" style="--c:' + c.c + '" aria-pressed="' + (D.cat === c.k) + '">' + catSVG(c) + '<b>' + esc(c.t) + '</b></button>'; }).join('') + '</div>';
-  h += '<div class="fsec">Support description <span style="text-transform:none;letter-spacing:0;font-weight:600;color:var(--muted)">(BOQ / design file)</span></div>';
-  h += '<div class="catlist" data-seg="desc">' + S.project.catalog.map(function (d) { return '<button type="button" class="opt" data-v="' + esc(d) + '" aria-pressed="' + (D.desc === d) + '">' + esc(d) + '</button>'; }).join('') +
-    '<button type="button" class="opt" data-v="__other" aria-pressed="' + (D.desc === '__other') + '">Other — type the description</button></div>';
-  if (D.desc === '__other') h += '<div class="field" style="margin-top:8px"><label for="f_dother">Description as built</label><input id="f_dother" data-in="descOther" value="' + esc(D.descOther) + '" placeholder="e.g. S190_2p_Strain_12"></div>';
-  h += '<div class="fsec">Pole</div>';
-  h += '<div class="field"><span class="lab">Status</span>' + segHTML('status', [['New', 'New pole'], ['Existing', 'Existing pole']], D.status) + '</div>';
-  h += '<div class="field"><span class="lab">Material</span>' + segHTML('material', MATERIALS, D.material) + '</div>';
-  if (D.material && D.material !== 'Other') {
-    h += '<div class="field"><span class="lab">Height (m)</span>' + segHTML('height', HEIGHTS[D.material], D.height) + '</div>';
-    h += '<div class="grid2"><div class="field"><span class="lab">Class (strength)</span>' + segHTML('cls', CLASSES[D.material], D.cls) + '</div>';
-    h += '<div class="field"><span class="lab">Number of poles</span>' + segHTML('poles', [[1, '1 pole'], [2, 'H (2)']], D.poles) + '</div></div>';
-  } else if (D.material === 'Other') {
-    h += '<div class="grid2">' + inputHTML('f_oh', 'otherH', 'Height (m)', 'inputmode="decimal"') + inputHTML('f_oc', 'otherCls', 'Class / type', 'placeholder="e.g. S100, unknown"') + '</div>';
-    h += '<div class="field"><span class="lab">Number of poles</span>' + segHTML('poles', [[1, '1 pole'], [2, 'H (2)']], D.poles) + '</div>';
-  }
-  h += '<div class="fsec">Head of pole</div><div class="field"><span class="lab">Assembly</span>' + optsHTML('assembly', ASSEMBLY, D.assembly) + '</div>';
-  h += '<div class="field"><span class="lab">Cross-arm</span>' + optsHTML('crossarm', CROSSARM, D.crossarm) + '</div>';
-  h += '<div class="field"><span class="lab">Insulators</span>' + optsHTML('insul', INSUL, D.insul) + '</div>';
-  if (['TFO', 'LINK', 'TAP', 'TOFF'].indexOf(D.cat) >= 0) {
-    h += '<div class="fsec">Equipment</div>';
-    if (D.cat === 'TFO') {
-      h += inputHTML('f_trf', 'trfName', 'Transformer name', 'placeholder="e.g. TRF Gisoko"');
-      h += '<div class="field"><span class="lab">Rating (kVA)</span>' + optsHTML('kva', KVA.concat(['Other']), D.kva) + '</div>';
-      if (D.kva === 'Other') h += inputHTML('f_kvao', 'kvaOther', 'Rating (kVA)', 'inputmode="numeric"');
-      h += '<div class="tgls">' + tglHTML('fabs', 'FABS') + tglHTML('dofT', 'DOF (drop-out fuses)') + tglHTML('saT', 'Surge arresters') + '</div>';
-      h += '<div class="grid2" style="margin-top:10px">' + inputHTML('f_fuse', 'fuseA', 'MV fuse (A)', 'inputmode="decimal"') + inputHTML('f_ohm', 'earthOhm', 'Earth resistance (Ω)', 'inputmode="decimal"') + '</div>';
-      h += '<div class="grid2">' + inputHTML('f_tser', 'tfoSerial', 'Serial number') + inputHTML('f_tbr', 'tfoBrand', 'Make') + '</div>';
-    } else if (D.cat === 'LINK') {
-      h += '<div class="tgls">' + tglHTML('abs', 'ABS') + tglHTML('dofL', 'DOF set of 3') + tglHTML('absf', 'ABS + fuses') + tglHTML('recl', 'Auto-recloser') + tglHTML('lbs', 'Load break switch') + tglHTML('sax', 'SA on cross-arm') + '</div>';
-    } else {
-      h += '<div class="tgls">' + tglHTML('dofL', 'DOF set of 3') + tglHTML('abs', 'ABS') + '</div>';
+  var h = '', st = curStep;
+  $('#steps').innerHTML = STEPS.map(function (s) {
+    var o = stepState(s[0]), cls = o === 'ok' ? 'ok' : o === 'miss' ? 'miss' : '';
+    return '<button type="button" class="step ' + cls + '" data-step-tab="' + s[0] + '" aria-selected="' + (s[0] === st) + '"><span class="dot">' + (o === 'ok' ? '✓' : (STEPS.indexOf(s) + 1)) + '</span>' + esc(s[1]) + '</button>';
+  }).join('');
+  if (st === 'type') {
+    h += '<div class="cats">' + CATS.map(function (c) { return '<button type="button" class="cat" data-cat="' + c.k + '" style="--c:' + c.c + '" aria-pressed="' + (D.cat === c.k) + '">' + catSVG(c) + '<b>' + esc(c.t) + '</b></button>'; }).join('') + '</div>';
+    var list = catalogFor(D.cat), all = showAllDesc || !D.cat || list.length === S.project.catalog.length;
+    if (all) list = S.project.catalog;
+    h += '<div class="fsec">Support description <span style="text-transform:none;letter-spacing:0;font-weight:600;color:var(--muted)">(BOQ / design file)</span></div>';
+    h += '<div class="catlist" data-seg="desc">' + list.map(function (d) { return '<button type="button" class="opt" data-v="' + esc(d) + '" aria-pressed="' + (D.desc === d) + '">' + esc(d) + '</button>'; }).join('') +
+      '<button type="button" class="opt" data-v="__other" aria-pressed="' + (D.desc === '__other') + '">Other — type the description</button></div>';
+    if (D.cat && catalogFor(D.cat).length < S.project.catalog.length) h += '<button type="button" class="linkbtn" id="toggleAllDesc">' + (all ? 'Show only ' + esc(CAT[D.cat].t) + ' descriptions' : 'Show all ' + S.project.catalog.length + ' descriptions') + '</button>';
+    if (D.desc === '__other') h += '<div class="field" style="margin-top:8px"><label for="f_dother">Description as built</label><input id="f_dother" data-in="descOther" value="' + esc(D.descOther) + '" placeholder="e.g. S190_2p_Strain_12"></div>';
+  } else if (st === 'pole') {
+    if (descOf(D) && D.material) h += '<div class="sumline">From <b>' + esc(descOf(D)) + '</b>: ' + esc([D.status, D.material, poleHeight(D) && poleHeight(D) + ' m', poleClass(D), D.poles && (D.poles === 2 ? 'H-pole' : '1 pole')].filter(Boolean).join(' · ')) + ' — change only what is different.</div>';
+    h += '<div class="field"><span class="lab">Status</span>' + segHTML('status', [['New', 'New pole'], ['Existing', 'Existing pole']], D.status) + '</div>';
+    h += '<div class="field"><span class="lab">Material</span>' + segHTML('material', MATERIALS, D.material) + '</div>';
+    if (D.material && D.material !== 'Other') {
+      h += '<div class="field"><span class="lab">Height (m)</span>' + segHTML('height', HEIGHTS[D.material], D.height) + '</div>';
+      h += '<div class="grid2"><div class="field"><span class="lab">Class</span>' + segHTML('cls', CLASSES[D.material], D.cls) + '</div>';
+      h += '<div class="field"><span class="lab">Poles</span>' + segHTML('poles', [[1, '1'], [2, 'H (2)']], D.poles) + '</div></div>';
+    } else if (D.material === 'Other') {
+      h += '<div class="grid2">' + inputHTML('f_oh', 'otherH', 'Height (m)', 'inputmode="decimal"') + inputHTML('f_oc', 'otherCls', 'Class / type', 'placeholder="e.g. S100, unknown"') + '</div>';
+      h += '<div class="field"><span class="lab">Poles</span>' + segHTML('poles', [[1, '1'], [2, 'H (2)']], D.poles) + '</div>';
     }
+    h += '<div class="field"><span class="lab">Foundation</span>' + segHTML('foundation', [['SBF', 'Stone backfill'], ['CF', 'Concrete'], ['NA', 'None / NA']], D.foundation) + '</div>';
+  } else if (st === 'head') {
+    h += '<div class="field"><span class="lab">Assembly' + (D.cat && !D.asmManual ? ' <em>— proposed from the category</em>' : '') + '</span>' + optsHTML('assembly', ASSEMBLY, D.assembly) + '</div>';
+    h += '<div class="field"><span class="lab">Cross-arm</span>' + optsHTML('crossarm', CROSSARM, D.crossarm) + '</div>';
+    h += '<div class="field"><span class="lab">Insulators</span>' + optsHTML('insul', INSUL, D.insul) + '</div>';
+    if (['TFO', 'LINK', 'TAP', 'TOFF'].indexOf(D.cat) >= 0) {
+      h += '<div class="fsec">Equipment</div>';
+      if (D.cat === 'TFO') {
+        h += '<div class="field"><span class="lab">Rating (kVA)</span>' + optsHTML('kva', KVA.concat(['Other']), D.kva) + '</div>';
+        if (D.kva === 'Other') h += inputHTML('f_kvao', 'kvaOther', 'Rating (kVA)', 'inputmode="numeric"');
+        h += '<div class="tgls">' + tglHTML('fabs', 'FABS') + tglHTML('dofT', 'DOF') + tglHTML('saT', 'Surge arresters') + '</div>';
+        h += '<div style="margin-top:10px">' + inputHTML('f_trf', 'trfName', 'Transformer name', 'placeholder="e.g. TRF Gisoko"') + '</div>';
+        h += '<details class="sub"><summary>Nameplate, fuse, earth resistance</summary><div class="grid2" style="margin-top:8px">' + inputHTML('f_tser', 'tfoSerial', 'Serial number') + inputHTML('f_tbr', 'tfoBrand', 'Make') + inputHTML('f_fuse', 'fuseA', 'MV fuse (A)', 'inputmode="decimal"') + inputHTML('f_ohm', 'earthOhm', 'Earth (Ω)', 'inputmode="decimal"') + '</div></details>';
+      } else if (D.cat === 'LINK') {
+        h += '<div class="tgls">' + tglHTML('abs', 'ABS') + tglHTML('dofL', 'DOF set of 3') + tglHTML('absf', 'ABS + fuses') + tglHTML('recl', 'Auto-recloser') + tglHTML('lbs', 'Load break switch') + tglHTML('sax', 'SA on cross-arm') + '</div>';
+      } else {
+        h += '<div class="tgls">' + tglHTML('dofL', 'DOF set of 3') + tglHTML('abs', 'ABS') + '</div>';
+      }
+    }
+    h += '<div class="fsec">Conductor (back span)</div><div class="field">' + optsHTML('conductor', CONDUCTORS, D.conductor) + '</div>';
+    h += '<div class="tgls">' + tglHTML('opgw', 'OPGW') + tglHTML('shield', 'Shield wire') + '</div>';
+  } else if (st === 'stays') {
+    h += '<div class="field"><span class="lab">Normal stays</span>' + optsHTML('stayN', [0, 1, 2, 3, 4], D.stayN).replace('class="opts"', 'class="opts chips5"') + '</div>';
+    h += '<div class="grid2"><div class="field"><span class="lab">Strut pole</span>' + optsHTML('strut', [0, 1, 2], D.strut).replace('class="opts"', 'class="opts chips5"') + '</div>';
+    h += '<div class="field"><span class="lab">Flying stays</span>' + optsHTML('flying', [0, 1, 2], D.flying).replace('class="opts"', 'class="opts chips5"') + '</div></div>';
+    h += '<div class="fsec">Earthing</div><div class="tgls">' + tglHTML('earthWire', 'Earth ground wire') + tglHTML('earthSteel', 'Earth on steel pole') + '</div>';
+  } else if (st === 'photo') {
+    h += '<div class="pkinds" id="pkinds"></div><div class="pgrid" id="pgrid"></div>';
+    h += '<p class="note" style="margin:10px 0 0">Photos are stamped with line, structure, DGPS ID, coordinates, date and your name when you export.</p>';
+  } else if (st === 'more') {
+    h += inputHTML('f_paint', 'paint', 'Number painted on the pole <em>if any</em>', 'autocapitalize="characters"');
+    h += '<div class="field"><span class="lab">Observations</span><div class="opts" data-multi="obs">' + OBS.map(function (o) { return '<button type="button" class="opt" data-v="' + esc(o) + '" aria-pressed="' + (D.obs.indexOf(o) >= 0) + '">' + esc(o) + '</button>'; }).join('') + '</div></div>';
+    h += '<div class="field"><label for="f_rem">Remarks</label><textarea id="f_rem" data-in="remarks" rows="2" placeholder="Anything the office must know">' + esc(D.remarks) + '</textarea></div>';
+    h += '<div class="descbox"><small>Support description</small><span id="gdesc">' + esc(descOf(D) || '—') + '</span><small style="margin-top:6px">Survey code</small><span id="gcode">' + esc(genCode(D) || '—') + '</span></div>';
   }
-  h += '<div class="fsec">Stays</div><div class="grid2" style="grid-template-columns:1fr 1fr 1fr">' + stepHTML('stayN', 'Normal stays', 6) + stepHTML('strut', 'Strut pole', 3) + stepHTML('flying', 'Flying stays', 3) + '</div>';
-  h += '<div class="fsec">Earthing &amp; foundation</div><div class="tgls">' + tglHTML('earthSteel', 'Earth on steel pole') + tglHTML('earthWire', 'Earth ground wire') + '</div>';
-  h += '<div class="field" style="margin-top:10px"><span class="lab">Foundation</span>' + segHTML('foundation', [['SBF', 'Stone backfill'], ['CF', 'Concrete'], ['NA', 'None / NA']], D.foundation) + '</div>';
-  h += '<div class="fsec">Conductor (back span)</div><div class="field">' + optsHTML('conductor', CONDUCTORS, D.conductor) + '</div>';
-  h += '<div class="tgls">' + tglHTML('opgw', 'OPGW') + tglHTML('shield', 'Shield wire') + '</div>';
-  h += '<div class="fsec">Observations</div><div class="opts" data-multi="obs">' + OBS.map(function (o) { return '<button type="button" class="opt" data-v="' + esc(o) + '" aria-pressed="' + (D.obs.indexOf(o) >= 0) + '">' + esc(o) + '</button>'; }).join('') + '</div>';
-  h += '<div class="field" style="margin-top:10px"><label for="f_rem">Remarks</label><textarea id="f_rem" data-in="remarks" rows="2" placeholder="Anything the office must know">' + esc(D.remarks) + '</textarea></div>';
-  h += '<div class="descbox"><small>Support description</small><span id="gdesc">' + esc(descOf(D) || '—') + '</span><small style="margin-top:6px">Survey code</small><span id="gcode">' + esc(genCode(D) || '—') + '</span></div>';
   $('#form').innerHTML = h;
   $('#formcard').style.setProperty('--fc', D.cat ? CAT[D.cat].c : 'var(--ink)');
+  var i = STEPS.findIndex(function (s) { return s[0] === st; });
+  $('#stepPrev').disabled = i === 0;
+  $('#stepNext').textContent = i === STEPS.length - 1 ? '💾 Save structure' : 'Next › ' + STEPS[i + 1][1];
+  if (st === 'photo') { renderPhotoKinds(); renderPhotoGrid(); }
   wireForm(); updateReq();
+}
+var STEPS = [['type', 'Type'], ['pole', 'Pole'], ['head', 'Head'], ['stays', 'Stays'], ['photo', 'Photos'], ['more', 'More']];
+var curStep = 'type', showAllDesc = false;
+function catalogFor(cat) {
+  var re = {TAP: /EXISTING|TAP/i, INT: /INT|SUSP/i, DEV: /1-9|SUSP|INT/i, INL: /INLINE|STRAIN|STR\b/i, A60: /STRAIN|STR\b|XARM/i, A90: /STRAIN|STR\b|XARM/i,
+    TOFF: /T-?OFF/i, TERM: /STRAIN|STR\b|TERM/i, TFO: /TFO/i, LINK: /STRAIN|INLINE|STR\b/i}[cat];
+  if (!re) return S.project.catalog;
+  var l = S.project.catalog.filter(function (d) { return re.test(d) && !(cat !== 'TFO' && /TFO/i.test(d)) && !(cat !== 'TOFF' && cat !== 'TAP' && /T-?OFF/i.test(d)) && !(cat !== 'TAP' && /EXISTING/i.test(d)); });
+  return l.length ? l : S.project.catalog;
+}
+function stepState(k) {
+  var D_ = D; D_._seen = D_._seen || {};
+  if (k === 'type') return D.cat && descOf(D) ? 'ok' : 'miss';
+  if (k === 'pole') { if (!D.status) return 'miss'; if (D.status === 'Existing') return 'ok'; var okp = D.material && (D.material === 'Other' ? D.otherH : D.height && D.cls) && D.poles && D.foundation; return okp ? 'ok' : 'miss'; }
+  if (k === 'head') { if (!D.assembly && D.cat !== 'TAP') return 'miss'; if (D.cat === 'TFO' && !(D.kva && (D.kva !== 'Other' || D.kvaOther))) return 'miss'; return 'ok'; }
+  if (k === 'stays') return D_._seen.stays || D.stayN || D.strut || D.flying || D.earthWire || D.earthSteel ? 'ok' : '';
+  if (k === 'photo') return D.photos.some(function (p) { return p.kind === 'general'; }) ? 'ok' : 'miss';
+  return D_._seen.more ? 'ok' : '';
+}
+function goStep(k) { D._seen = D._seen || {}; D._seen[curStep] = true; curStep = k; renderForm(); var fc = $('#formcard'); if (fc.getBoundingClientRect().top < 0 || fc.getBoundingClientRect().top > innerHeight * 0.6) fc.scrollIntoView({block: 'start'}); }
+function nextStep(skipDone) {
+  var i = STEPS.findIndex(function (s) { return s[0] === curStep; });
+  for (var j = i + 1; j < STEPS.length; j++) { if (!skipDone || stepState(STEPS[j][0]) !== 'ok') return goStep(STEPS[j][0]); }
+  if (skipDone) return goStep('photo');
 }
 function setCat(k) {
   D.cat = k; if (!D.asmManual) D.assembly = CAT[k].asm;
   if (k === 'TAP' && !D.status) D.status = 'Existing';
   if (['TFO', 'LINK', 'TAP', 'TOFF'].indexOf(k) >= 0) D.voltage = D.voltage || lineVoltage(D.lineId);
+  if (D.desc && D.desc !== '__other' && catalogFor(k).indexOf(D.desc) < 0 && catalogFor(k).length < S.project.catalog.length) D.desc = '';
 }
 function wireForm() {
   var f = $('#form');
-  each('.cat', function (b) { b.onclick = function () { setCat(b.dataset.cat); draftChanged(); renderForm(); }; }, f);
+  each('[data-step-tab]', function (b) { b.onclick = function () { goStep(b.dataset.stepTab); }; }, $('#steps'));
+  each('.cat', function (b) { b.onclick = function () { setCat(b.dataset.cat); showAllDesc = false; if (!D.pos && !cap) startCapture(); draftChanged(); renderForm(); }; }, f);
+  var tad = $('#toggleAllDesc'); if (tad) tad.onclick = function () { showAllDesc = !showAllDesc; renderForm(); };
   each('[data-seg]', function (g) {
     var name = g.dataset.seg;
     each('.opt', function (b) {
       b.onclick = function () {
-        var v = b.dataset.v; if (name === 'poles') v = +v;
+        var v = b.dataset.v; if (name === 'poles' || name === 'stayN' || name === 'strut' || name === 'flying') v = +v;
         if (name === 'assembly') D.asmManual = true;
         D[name] = v;
-        if (name === 'material') { D.height = ''; D.cls = ''; if (CLASSES[v] && CLASSES[v].length === 1) D.cls = CLASSES[v][0]; }
+        if (name === 'material') { D.height = ''; D.cls = ''; if (CLASSES[v] && CLASSES[v].length === 1) D.cls = CLASSES[v][0]; if (HEIGHTS[v] && HEIGHTS[v].indexOf('12') >= 0 && !D.height) D.height = '12'; }
+        draftChanged();
         if (name === 'desc' && v !== '__other') {
           var z = parseDesc(v);
           ['status', 'material', 'height', 'cls', 'poles'].forEach(function (k) { if (z[k] != null) D[k] = z[k]; });
           if (z.cat && !D.cat) setCat(z.cat);
-          toast('Read from the description: ' + [z.material, z.height && z.height + ' m', z.cls, z.poles && z.poles + ' pole(s)'].filter(Boolean).join(' · ') + ' — correct if different');
+          if (!D.pos && !cap) startCapture();
+          draftChanged(); toast(v + ': ' + [z.material, z.height && z.height + ' m', z.cls, z.poles === 2 ? 'H-pole' : z.poles && '1 pole'].filter(Boolean).join(' · '));
+          return nextStep(true);
         }
-        draftChanged(); renderForm();
+        renderForm();
       };
     }, g);
   }, f);
-  each('[data-tgl]', function (b) { b.onclick = function () { D[b.dataset.tgl] = !D[b.dataset.tgl]; b.setAttribute('aria-pressed', D[b.dataset.tgl]); draftChanged(); refreshDesc(); }; }, f);
-  each('[data-step]', function (s) {
-    each('button', function (b) { b.onclick = function () { var n = s.dataset.step, v = Math.max(0, Math.min(+s.dataset.max, (D[n] || 0) + (+b.dataset.d))); D[n] = v; s.querySelector('b').textContent = v; draftChanged(); refreshDesc(); }; }, s);
-  }, f);
+  each('[data-tgl]', function (b) { b.onclick = function () { D[b.dataset.tgl] = !D[b.dataset.tgl]; b.setAttribute('aria-pressed', D[b.dataset.tgl]); draftChanged(); refreshDesc(); refreshSteps(); }; }, f);
   each('[data-multi] .opt', function (b) { b.onclick = function () { var v = b.dataset.v, i = D.obs.indexOf(v); if (i >= 0) D.obs.splice(i, 1); else D.obs.push(v); b.setAttribute('aria-pressed', i < 0); draftChanged(); }; }, f);
-  each('[data-in]', function (e) { e.oninput = function () { D[e.dataset.in] = e.value; draftChanged(); refreshDesc(); }; }, f);
+  each('[data-in]', function (e) { e.oninput = function () { D[e.dataset.in] = e.dataset.in === 'paint' ? e.value.trim().toUpperCase() : e.value; draftChanged(); refreshDesc(); }; }, f);
 }
+function refreshSteps() { each('[data-step-tab]', function (b) { var o = stepState(b.dataset.stepTab); b.className = 'step ' + (o === 'ok' ? 'ok' : o === 'miss' ? 'miss' : ''); b.querySelector('.dot').textContent = o === 'ok' ? '✓' : (STEPS.findIndex(function (s) { return s[0] === b.dataset.stepTab; }) + 1); }, $('#steps')); }
+function sameAsLast() {
+  var last = lastOfLine(D.lineId, D.id) || S.records.slice().sort(function (a, b) { return String(a.created).localeCompare(String(b.created)); }).pop();
+  if (!last) { toast('No structure recorded yet'); return; }
+  ['cat', 'desc', 'descOther', 'status', 'material', 'height', 'cls', 'otherH', 'otherCls', 'poles', 'crossarm', 'insul', 'assembly', 'asmManual', 'voltage', 'stayN', 'strut', 'flying', 'earthSteel', 'earthWire', 'foundation', 'conductor', 'opgw', 'shield', 'abs', 'dofL'].forEach(function (k) { D[k] = clone(last[k] === undefined ? null : last[k]); });
+  D._seen = {stays: true, more: true};
+  if (!D.pos && !cap) startCapture();
+  draftChanged(); curStep = 'photo'; renderForm();
+  toast('Copied from ' + last.no + ' (' + (last.cat ? CAT[last.cat].t : '') + ') — take the photo, check, save');
+}
+function renderSameLast() { var last = D.lineId ? lastOfLine(D.lineId, D.id) : null; $('#sameLastLbl').textContent = last ? '(' + last.no + ' · ' + (descOf(last) || (last.cat ? CAT[last.cat].t : '')) + ')' : ''; $('#btnSameLast').disabled = !last; }
 function refreshDesc() { var a = $('#gdesc'), b = $('#gcode'); if (a) a.textContent = descOf(D) || '—'; if (b) b.textContent = genCode(D) || '—'; }
 function missing(r) {
   var m = [];
@@ -401,18 +461,19 @@ function missing(r) {
   if (!r.photos.some(function (p) { return p.kind === 'general'; })) m.push('general view photo');
   return m;
 }
-function updateReq() { var m = missing(D), e = $('#formreq'); e.textContent = m.length ? m.length + ' missing' : '✓ complete'; e.className = m.length ? 'req' : 'ok'; renderPhotoKinds(); }
+function updateReq() { var m = missing(D), e = $('#formreq'); e.textContent = m.length ? m.length + ' missing' : '✓ complete'; e.className = m.length ? 'req' : 'ok'; if ($('#steps').children.length) refreshSteps(); }
 
 /* ===================================================================== photos */
 var photoKind = 'general', urlCache = {};
 function renderPhotoKinds() {
+  if (!$('#pkinds')) return;
   var cnt = {}; D.photos.forEach(function (p) { cnt[p.kind] = (cnt[p.kind] || 0) + 1; });
   $('#pkinds').innerHTML = PHOTO_KINDS.map(function (k) { var c = cnt[k[0]] || 0; return '<button type="button" class="pk' + (c ? ' has' : (k[2] ? ' req' : '')) + '" data-k="' + k[0] + '">📷 ' + esc(k[1]) + (c ? '<span class="c">' + c + '</span>' : '') + '</button>'; }).join('');
   each('.pk', function (b) { b.onclick = function () { photoKind = b.dataset.k; var i = $('#photoIn'); i.value = ''; i.click(); }; }, $('#pkinds'));
-  $('#phreq').textContent = cnt.general ? D.photos.length + ' photo(s)' : 'general view required'; $('#phreq').className = cnt.general ? 'ok' : 'req';
+  refreshSteps(); $('#phreq').textContent = cnt.general ? D.photos.length + ' photo(s)' : 'general view required'; $('#phreq').className = cnt.general ? 'ok' : 'req';
 }
 function renderPhotoGrid() {
-  var g = $('#pgrid');
+  var g = $('#pgrid'); if (!g) return;
   g.innerHTML = D.photos.map(function (p, i) { return '<figure><img data-ph="' + p.id + '" alt=""><figcaption>' + esc(PK[p.kind] || p.kind) + '</figcaption><button type="button" data-rm="' + i + '">×</button></figure>'; }).join('');
   each('img[data-ph]', function (im) { photoURL(im.dataset.ph).then(function (u) { if (u) im.src = u; }); }, g);
   each('[data-rm]', function (b) {
@@ -447,7 +508,7 @@ function saveStructure() {
   var m = missing(D);
   if (m.length && !confirm('Missing: ' + m.join(', ') + '.\n\nSave anyway? It will be listed in Check.')) return;
   var now = new Date().toISOString(), rec = clone(D);
-  rec.agent = S.agent.name; rec.updated = now; rec.voltage = rec.voltage || lineVoltage(rec.lineId);
+  delete rec._seen; rec.agent = S.agent.name; rec.updated = now; rec.voltage = rec.voltage || lineVoltage(rec.lineId);
   var wasEdit = !!rec.id;
   if (!rec.id) { rec.id = 'mv_' + uid(); rec.created = now; S.records.push(rec); }
   else { var i = S.records.findIndex(function (r) { return r.id === rec.id; }); if (i >= 0) S.records[i] = rec; else S.records.push(rec); }
@@ -455,7 +516,7 @@ function saveStructure() {
   S.carry = {}; if ($('#repeatchk').checked) CARRY_KEYS.forEach(function (k) { S.carry[k] = rec[k]; });
   S.curLine = rec.lineId;
   newDraft(true);
-  persist(); renderAll(); window.scrollTo(0, 0);
+  persist(); renderAll(); var pc = $('#pointcard'); if (pc) pc.scrollIntoView({block: 'start'});
   toast((wasEdit ? 'Updated ' : 'Saved ') + recLabel(rec) + (wasEdit ? '' : ' · next: ' + D.no));
 }
 function newDraft(keepCarry) {
@@ -464,11 +525,12 @@ function newDraft(keepCarry) {
   D.dgps = nextId(S.lastDgps) || '';
   if (D.lineId) { D.no = nextNo(D.lineId); var last = lastOfLine(D.lineId); D.from = last ? last.id : ''; D.conductor = D.conductor || (LINE(D.lineId) || {}).cond || ''; }
   $('#btn_cancel').classList.add('hidden'); $('#btn_save').textContent = '💾 Save structure';
+  curStep = 'type'; showAllDesc = false;
   draftChanged();
 }
 function editRecord(id) {
   var r = REC(id); if (!r) return;
-  D = clone(r); S.curLine = D.lineId;
+  D = clone(r); S.curLine = D.lineId; curStep = 'type'; D._seen = {stays: true, more: true};
   $('#btn_cancel').classList.remove('hidden'); $('#btn_save').textContent = '💾 Update structure';
   draftChanged(); showTab('capture'); renderCaptureAll(); toast('Editing ' + recLabel(r));
 }
@@ -962,7 +1024,7 @@ function renderProgress() {
   $('#zonelbl').textContent = [S.project.name, S.project.district].filter(Boolean).join(' · ').toUpperCase() || 'MV LINE AS-BUILT';
   $('#n_all').textContent = S.records.length;
 }
-function renderCaptureAll() { renderStructHead(); renderPos(); renderForm(); renderPhotoGrid(); renderPhotoKinds(); renderProgress(); drawRecords(); }
+function renderCaptureAll() { renderStructHead(); renderPos(); renderForm(); renderProgress(); drawRecords(); }
 function renderAll() { renderCaptureAll(); renderCounts(); renderCheck(); if (curTab === 'list') renderList(); if (curTab === 'project') renderProject(); }
 function openGate() { $('#g_name').value = S.agent.name || ''; $('#g_tel').value = S.agent.tel || ''; $('#g_proj').value = S.project.name || ''; $('#g_dist').value = S.project.district || ''; $('#gate').classList.remove('hidden'); }
 function closeGate() {
@@ -983,11 +1045,17 @@ function init() {
   $('#btnNewLine').onclick = function () { openLineModal(null); }; $('#btnNewLine2').onclick = function () { openLineModal(null); };
   $('#lm_ok').onclick = saveLine; $('#lm_cancel').onclick = function () { $('#lineModal').classList.add('hidden'); }; $('#lm_del').onclick = deleteLine;
   $('#f_no').oninput = function () { D.no = $('#f_no').value.trim().toUpperCase(); draftChanged(); renderCapWarn(); $('#selreq').textContent = D.no ? '✓' : 'required'; $('#selreq').className = D.no ? 'ok' : 'req'; };
-  $('#f_paint').oninput = function () { D.paint = $('#f_paint').value.trim().toUpperCase(); draftChanged(); };
   $('#f_dgps').oninput = function () { D.dgps = $('#f_dgps').value.trim().toUpperCase(); draftChanged(); renderCapWarn(); };
   $('#f_from').onchange = function () { D.from = $('#f_from').value; draftChanged(); renderSpan(); };
   $('#photoIn').onchange = function () { onPhoto($('#photoIn')); };
   $('#btn_save').onclick = saveStructure; $('#btn_cancel').onclick = cancelEdit;
+  $('#stepPrev').onclick = function () { var i = STEPS.findIndex(function (s) { return s[0] === curStep; }); if (i > 0) goStep(STEPS[i - 1][0]); };
+  $('#stepNext').onclick = function () { var i = STEPS.findIndex(function (s) { return s[0] === curStep; }); if (i === STEPS.length - 1) saveStructure(); else goStep(STEPS[i + 1][0]); };
+  $('#btnSameLast').onclick = sameAsLast;
+  var mapOn = true; try { mapOn = localStorage.getItem('wkmv.map') !== '0'; } catch (e) {}
+  function applyMap() { $('#mapbody').style.display = mapOn ? '' : 'none'; $('#mapToggle').textContent = mapOn ? '▾ Map' : '▸ Map'; $('#mapToggle').setAttribute('aria-pressed', mapOn); if (mapOn) setTimeout(function () { initMap(); if (LMap) LMap.invalidateSize(); }, 60); }
+  $('#mapToggle').onclick = function () { mapOn = !mapOn; try { localStorage.setItem('wkmv.map', mapOn ? '1' : '0'); } catch (e) {} applyMap(); }; applyMap();
+  function hdr() { document.documentElement.style.setProperty('--hdrh', $('header').offsetHeight + 'px'); } window.addEventListener('resize', hdr); setTimeout(hdr, 100);
   $('#r_line').onchange = renderList; $('#r_search').oninput = renderList;
   ['#p_name', '#p_dist', '#p_client', '#p_contr', '#p_catalog'].forEach(function (s) { $(s).onchange = saveProjectFields; });
   $('#btnCatImport').onclick = function () { $('#catIn').click(); }; $('#catIn').onchange = function () { importCatalog($('#catIn')); };

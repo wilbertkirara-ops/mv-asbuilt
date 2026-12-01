@@ -31,6 +31,7 @@ function doPost(e) {
     if (b.a === 'ping') return out({ok: true, folder: pf.getUrl(), name: pf.getName()});
     if (b.a === 'photo') return out(savePhoto(pf, b));
     if (b.a === 'records') return out(saveRecords(pf, b));
+    if (b.a === 'index') return out({ok: true, index: readIndex(pf)});
     if (b.a === 'backup') { putText(pf, 'backup_' + safe(b.agent) + '.wkmv.json', b.json, 'application/json'); return out({ok: true}); }
     return out({ok: false, error: 'Unknown action'});
   } catch (err) {
@@ -89,9 +90,19 @@ function saveRecords(pf, b) {
   sh.clearContents();
   var rg = sh.getRange(1, 1, vals.length, H.length); rg.setNumberFormat('@'); rg.setValues(vals);
   sh.setFrozenRows(1); sh.getRange(1, 1, 1, H.length).setFontWeight('bold');
-  putText(pf, 'Google_Earth.kml', kml(b.project, H, rows), 'application/vnd.google-earth.kml+xml');
+  var kf = putText(pf, 'Google_Earth.kml', kml(b.project, H, rows), 'application/vnd.google-earth.kml+xml');
   (b.trash || []).forEach(function (id) { try { DriveApp.getFileById(id).setTrashed(true); } catch (e) {} });
-  return {ok: true, rows: rows.length, sheet: ss.getUrl(), folder: pf.getUrl()};
+  return {ok: true, rows: rows.length, sheet: ss.getUrl(), folder: pf.getUrl(), kml: kf.getUrl(), index: sheetIndex(rows)};
+}
+/* line, structure, DGPS ID, surveyor, record ID of every structure in the sheet: the app warns about duplicates between phones */
+function sheetIndex(rows) { return rows.map(function (o) { return [String(o['Line'] || ''), String(o['Structure Number'] || ''), String(o['DGPS point ID'] || ''), String(o['Surveyor'] || ''), String(o['Record ID'] || '')]; }); }
+function readIndex(pf) {
+  var id = PropertiesService.getScriptProperties().getProperty('ss_' + pf.getId()); if (!id) return [];
+  try {
+    var sh = SpreadsheetApp.openById(id).getSheets()[0]; if (!sh.getLastRow()) return [];
+    var d = sh.getDataRange().getValues(), H = d[0].map(String);
+    return sheetIndex(d.slice(1).map(function (r) { var o = {}; H.forEach(function (h, j) { o[h] = r[j]; }); return o; }));
+  } catch (e) { return []; }
 }
 
 function xe(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }

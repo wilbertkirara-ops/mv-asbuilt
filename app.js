@@ -4,7 +4,7 @@
    insulators, equipment, stays, earthing, foundation, observations, one photo) is recorded here and
    linked to the DGPS point ID. No project data is built in: lines and support descriptions belong to each project. */
 'use strict';
-var BUILD = '2026-12-01-mv6', APP_NAME = 'WK MV As-Built', KEY = 'wkmv.v1';
+var BUILD = '2026-12-01-mv7', APP_NAME = 'WK MV As-Built', KEY = 'wkmv.v1';
 
 /* ===================================================================== lists */
 var CATS = [
@@ -92,7 +92,7 @@ function tileGet(k) { return idbDo('tiles', 'readonly', function (s) { return s.
 function tileCount() { return idbDo('tiles', 'readonly', function (s) { return s.count(); }).catch(function () { return 0; }); }
 function tileClear() { return idbDo('tiles', 'readwrite', function (s) { return s.clear(); }).catch(function () {}); }
 
-var S = {sync: {url: '', key: '', auto: true, del: [], trash: [], last: null, sheet: '', folder: ''}, agent: {name: '', tel: ''}, project: {name: '', district: '', client: '', contractor: '', catalog: DEFAULT_CATALOG.slice()}, lines: [], curLine: null, records: [], lastDgps: '', carry: {}, draft: null};
+var S = {sync: {url: '', key: '', auto: true, del: [], trash: [], last: null, sheet: '', folder: '', kml: '', remote: null}, agent: {name: '', tel: ''}, project: {name: '', district: '', client: '', contractor: '', catalog: DEFAULT_CATALOG.slice()}, lines: [], curLine: null, records: [], lastDgps: '', carry: {}, draft: null};
 var lastSaveOk = true, persistT = null;
 function persist() {
   var js = JSON.stringify(S);
@@ -101,11 +101,11 @@ function persist() {
 }
 function persistSoon() { clearTimeout(persistT); persistT = setTimeout(persist, 400); }
 function saveBadge() {
-  var e = $('#savestate'); e.textContent = lastSaveOk ? '✓ saved on phone' : '⚠ NOT saved — export now'; e.style.color = lastSaveOk ? 'var(--good)' : 'var(--poor)';
+  var e = $('#savestate'); e.textContent = lastSaveOk ? '' : '⚠ NOT saved on phone — export now'; e.style.color = '#FCA5A5';
   var c = $('#syncpill'); if (!c) return;
   if (!S.sync || !S.sync.url) { c.textContent = ''; return; }
   var n = syncPending().length + S.sync.del.length; c.textContent = syncing ? '☁ syncing…' : syncErr ? '☁ ⚠ ' + n + ' waiting' : n ? '☁ ' + n + ' to sync' : '☁ ✓ Drive';
-  c.style.color = syncErr ? 'var(--poor)' : n ? 'var(--fair)' : 'var(--good)';
+  c.style.color = syncErr ? '#FCA5A5' : n ? '#FCD34D' : '#86EFAC';
 }
 function restoreState() {
   return kvGet(KEY).then(function (js) {
@@ -149,7 +149,17 @@ var live = null, lastSat = null, cap = null, watchId = null;
 function isSat(c) { return c.altitude != null && !isNaN(c.altitude); }
 function grade(a) { return a == null ? null : a <= ACC_GOOD ? 'good' : a <= ACC_OK ? 'fair' : 'poor'; }
 function gradeColor(g) { return g === 'good' ? '#059669' : g === 'fair' ? '#d97706' : g === 'poor' ? '#dc2626' : '#94a3b8'; }
-function setChip(cls, big, lbl, src, srcCls) { $('#gpsChip').className = 'gpschip ' + (cls || ''); $('#gpsBig').textContent = big; $('#gpsLbl').textContent = lbl; var s = $('#gpsSrc'); s.textContent = src; s.className = 'src ' + (srcCls || ''); }
+var actx = null;
+function unlockAudio() { try { if (!actx) { var C = window.AudioContext || window.webkitAudioContext; if (C) actx = new C(); } if (actx && actx.state === 'suspended') actx.resume(); } catch (e) {} }
+function beep(freqs) {
+  try {
+    if (!actx) return; var t = actx.currentTime;
+    freqs.forEach(function (f, i) { var o = actx.createOscillator(), g = actx.createGain(), t0 = t + i * 0.18; o.type = 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.4, t0 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.15); o.connect(g); g.connect(actx.destination); o.start(t0); o.stop(t0 + 0.17); });
+  } catch (e) {}
+}
+/* the surveyor holds the DGPS pole: tell him by sound and vibration when the phone position is ready */
+function capFeedback(g) { try { if (navigator.vibrate) navigator.vibrate(g === 'poor' ? [400] : [70, 50, 70]); } catch (e) {} beep(g === 'poor' ? [330] : g === 'fair' ? [660, 660] : [880, 1175]); }
+function setChip(cls, big, lbl, src, srcCls) { $('#gpsChip').className = 'gpschip ' + (cls || ''); $('#gpsBig').textContent = big; $('#gpsLbl').textContent = lbl; $('#gpsLbl').classList.toggle('hidden', cls === 'good'); var s = $('#gpsSrc'); s.textContent = src; s.className = 'src ' + (srcCls || ''); }
 function startWatch() {
   if (watchId !== null) return;
   if (!window.isSecureContext) { setChip('poor', '—', 'GPS needs https — open the app from its https link', '—'); return; }
@@ -171,7 +181,7 @@ function onFix(p) {
   updateYou();
 }
 function startCapture() {
-  startWatch(); if (cap) return;
+  unlockAudio(); startWatch(); if (cap) return;
   cap = {t0: Date.now(), seen: 0, fixes: [], rejNet: 0, rejAcc: 0, rejJump: 0, timer: null};
   $('#capBtn').textContent = '⏳ Capturing…'; $('#capBtn').disabled = true; $('#useBtn').classList.remove('hidden');
   cap.timer = setInterval(function () { if (!cap) return; renderCap(); if (Date.now() - cap.t0 > GPS.maxTime) finishCapture(); }, 500);
@@ -204,15 +214,16 @@ function renderCap() {
   $('#capMeta').textContent = (e ? e.n : 0) + ' fixes · ' + t + ' s' + (cap.rejNet ? ' · ' + cap.rejNet + ' network ignored' : '') + (cap.rejJump ? ' · ' + cap.rejJump + ' jumps removed' : '');
   setRing(e ? e.prec : null, e ? Math.min(100, Math.round(50 * Math.min(e.n / GPS.minSamples, 1) + 50 * Math.min(GPS.target / e.prec, 1))) : Math.min(15, 2 * t), e ? 'est. · ' + e.n + ' fixes' : 'searching');
   if (e) { var g = toGrid(e.lat, e.lng); $('#capXY').textContent = 'E ' + g.x.toFixed(2) + '  ·  N ' + g.y.toFixed(2); }
+  renderPointMode();
 }
 function finishCapture() {
   if (!cap) return;
   clearInterval(cap.timer); var e = estimate(cap.fixes), c = cap; cap = null;
   $('#capBtn').disabled = false; $('#useBtn').classList.add('hidden');
-  if (!e) { renderPos(); toast(c.rejNet ? 'Only network positions received — go outside, open sky, and retry' : 'No satellite fix — move to open sky and retry'); return; }
+  if (!e) { renderPos(); capFeedback('poor'); toast(c.rejNet ? 'Only network positions received — go outside, open sky, and retry' : 'No satellite fix — move to open sky and retry'); return; }
   var g = toGrid(e.lat, e.lng);
   D.pos = {lat: e.lat, lon: e.lng, x: +g.x.toFixed(3), y: +g.y.toFixed(3), acc: +e.prec.toFixed(1), n: e.n, time: new Date().toISOString()};
-  draftChanged(); renderPos(); drawDraft();
+  draftChanged(); renderPos(); drawDraft(); capFeedback(grade(e.prec));
   toast('Position captured · ±' + e.prec.toFixed(1) + ' m · ' + e.n + ' satellite fixes');
 }
 function renderPos() {
@@ -226,7 +237,15 @@ function renderPos() {
     $('#capMeta').textContent = 'Satellite average, TM Rwanda · ' + stampTime(D.pos.time).slice(11);
   }
   $('#posreq').textContent = D.pos ? '±' + fmtAcc(D.pos.acc) + ' m' : 'required'; $('#posreq').className = D.pos ? 'ok' : 'req';
-  renderCapWarn();
+  renderCapWarn(); renderPointMode();
+}
+/* after the type step the point card folds into one line: structure · DGPS ID · position · type */
+var pcOpen = false;
+function renderPointMode() {
+  var pc = $('#pointcard'); if (!pc) return;
+  pc.classList.toggle('compact', curStep !== 'type' && !pcOpen && !!D.no);
+  var gp = cap ? '<span class="gp" style="color:var(--fair)">GPS ' + cap.fixes.length + '…</span>' : D.pos ? '<span class="gp" style="color:' + gradeColor(grade(D.pos.acc)) + '">✓ ±' + fmtAcc(D.pos.acc) + ' m</span>' : '<span class="gp" style="color:var(--poor)">⚠ no position</span>';
+  $('#pcMini').innerHTML = '<span class="no">' + esc(D.no || '—') + '</span><span class="dg">' + esc(D.dgps || 'no ID') + '</span>' + gp + (D.cat && CAT[D.cat] ? '<span class="ct">' + esc(CAT[D.cat].t) + '</span>' : '');
 }
 
 /* ===================================================================== draft */
@@ -274,6 +293,9 @@ function renderCapWarn() {
   if (D.dgps && S.records.some(function (r) { return r.dgps === D.dgps && r.id !== D.id; })) w.push(['bad', 'DGPS point ID ' + D.dgps + ' is already used on another structure.']);
   if (D.no && S.records.some(function (r) { return r.lineId === D.lineId && r.no === D.no && r.id !== D.id; })) w.push(['bad', 'Structure number ' + D.no + ' already exists on this line.']);
   if (D.pos) S.records.forEach(function (r) { if (r.id !== D.id && r.pos && hav(r.pos.lat, r.pos.lon, D.pos.lat, D.pos.lon) < 3) w.push(['warnlvl', 'This position is within 3 m of structure ' + recLabel(r) + ' — same pole recorded twice?']); });
+  var rd = remoteDup(D);
+  if (rd.no) w.push(['bad', 'Structure ' + D.no + ' is already recorded on this line by ' + (rd.no[3] || 'another surveyor') + ' (other phone). Check the number.']);
+  if (rd.dg) w.push(['warnlvl', 'DGPS point ID ' + D.dgps + ' is already used by ' + (rd.dg[3] || 'another surveyor') + ' on structure ' + rd.dg[1] + ' (other phone).']);
   $('#capwarn').innerHTML = w.map(function (x) { return '<div class="flag ' + x[0] + '" style="margin:10px 0 0">' + esc(x[1]) + '</div>'; }).join('');
 }
 
@@ -291,18 +313,17 @@ function catSVG(c) { return '<svg viewBox="0 0 24 24"><path d="' + c.ic + '" str
 
 function renderForm() {
   var h = '', st = curStep;
-  $('#steps').innerHTML = STEPS.map(function (s) {
-    var o = stepState(s[0]), cls = o === 'ok' ? 'ok' : o === 'miss' ? 'miss' : '';
-    return '<button type="button" class="step ' + cls + '" data-step-tab="' + s[0] + '" aria-selected="' + (s[0] === st) + '"><span class="dot">' + (o === 'ok' ? '✓' : (STEPS.indexOf(s) + 1)) + '</span>' + esc(s[1]) + '</button>';
-  }).join('');
+  var si = STEPS.findIndex(function (s) { return s[0] === st; });
+  $('#steps').innerHTML = STEPS.map(function (s, i) { return '<button type="button" class="seg7 ' + segCls(s[0]) + '" data-step-tab="' + s[0] + '" aria-label="Step ' + (i + 1) + ': ' + esc(s[1]) + '"' + (s[0] === st ? ' aria-current="step"' : '') + '></button>'; }).join('');
+  $('#stepTitle').textContent = (si + 1) + ' · ' + STEP_T[st]; $('#stepHint').textContent = si < STEPS.length - 1 ? 'next: ' + STEPS[si + 1][1] : '';
   if (st === 'type') {
-    h += '<div class="cats">' + CATS.map(function (c) { return '<button type="button" class="cat" data-cat="' + c.k + '" style="--c:' + c.c + '" aria-pressed="' + (D.cat === c.k) + '">' + catSVG(c) + '<span><b>' + esc(c.t) + '</b><small>' + esc(c.s) + '</small></span></button>'; }).join('') + '</div>';
+    h += '<div class="cats">' + TYPE_ORDER.map(function (k) { var c = CAT[k]; return '<button type="button" class="cat' + (k === 'TAP' ? ' wide' : '') + '" data-cat="' + c.k + '" style="--c:' + c.c + '" aria-pressed="' + (D.cat === c.k) + '">' + catSVG(c) + '<span><b>' + esc(c.t) + '</b><small>' + esc(c.s) + '</small></span></button>'; }).join('') + '</div>';
     h += '<p class="note" style="margin:8px 0 0">Choose what you see on the pole. The angle is not needed: the office computes it from the DGPS points.</p>';
   } else if (st === 'support') {
     var list = catalogFor(D.cat), all = showAllDesc || !D.cat || list.length === S.project.catalog.length;
     if (all) list = S.project.catalog;
     h += '<div class="note" style="margin:0 0 8px">As in the BOQ / design file' + (D.cat && !all ? ' · <b>' + esc(CAT[D.cat].t) + '</b> only' : '') + '</div>';
-    h += '<div class="catlist" data-seg="desc">' + list.map(function (d) { return '<button type="button" class="opt" data-v="' + esc(d) + '" aria-pressed="' + (D.desc === d) + '">' + esc(d) + '</button>'; }).join('') +
+    h += '<div class="catlist" data-seg="desc">' + list.map(function (d) { return '<button type="button" class="opt" data-v="' + esc(d) + '" aria-pressed="' + (D.desc === d) + '">' + esc(d) + (D.desc === d ? '<small>' + esc(descSummary(d)) + '</small>' : '') + '</button>'; }).join('') +
       '<button type="button" class="opt" data-v="__other" aria-pressed="' + (D.desc === '__other') + '">Other — type the description</button></div>';
     if (D.cat && catalogFor(D.cat).length < S.project.catalog.length) h += '<button type="button" class="linkbtn" id="toggleAllDesc">' + (all ? 'Show only ' + esc(CAT[D.cat].t) + ' descriptions' : 'Show all ' + S.project.catalog.length + ' descriptions') + '</button>';
     if (D.desc === '__other') h += '<div class="field" style="margin-top:8px"><label for="f_dother">Description as built</label><input id="f_dother" data-in="descOther" value="' + esc(D.descOther) + '" placeholder="e.g. S190_2p_Strain_12"></div>';
@@ -343,7 +364,9 @@ function renderForm() {
     h += '<div class="fsec">Earthing</div><div class="tgls">' + tglHTML('earthWire', 'Earth ground wire') + tglHTML('earthSteel', 'Earth on steel pole') + '</div>';
   } else if (st === 'photo') {
     h += '<div id="photobox"></div>';
-    h += '<p class="note" style="margin:10px 0 0">One photo of the whole structure (pole, head, stays). It is stamped with line, structure, DGPS ID, coordinates, date and your name when you export.</p>';
+    h += '<div class="checklist">' + [['type', D.cat && CAT[D.cat] ? CAT[D.cat].t : 'Type'], ['support', descOf(D) || 'Support'], ['pole', poleSum()], ['head', headSum()], ['stays', staySum()]].map(function (x) { var ok = stepState(x[0]) === 'ok'; return '<span class="' + (ok ? '' : 'no') + '">' + (ok ? '✓ ' : '○ ') + esc(x[1]) + '</span>'; }).join('') +
+      '<button type="button" class="linkbtn" data-step-go="more" style="padding:0;text-align:left">+ Remark / observation</button></div>';
+    h += '<p class="note" style="margin:10px 0 0">One photo of the whole structure: pole, head and stays in the frame.</p>';
   } else if (st === 'more') {
     h += inputHTML('f_paint', 'paint', 'Number painted on the pole <em>if any</em>', 'autocapitalize="characters"');
     h += '<div class="field"><span class="lab">Observations</span><div class="opts" data-multi="obs">' + OBS.map(function (o) { return '<button type="button" class="opt" data-v="' + esc(o) + '" aria-pressed="' + (D.obs.indexOf(o) >= 0) + '">' + esc(o) + '</button>'; }).join('') + '</div></div>';
@@ -354,12 +377,24 @@ function renderForm() {
   $('#formcard').style.setProperty('--fc', D.cat ? CAT[D.cat].c : 'var(--ink)');
   var i = STEPS.findIndex(function (s) { return s[0] === st; });
   $('#stepPrev').disabled = i === 0;
-  $('#stepNext').textContent = i === STEPS.length - 1 ? '💾 Save structure' : 'Next › ' + STEPS[i + 1][1];
+  var saveStep = st === 'photo' || st === 'more';
+  $('#stepNext').innerHTML = saveStep ? (D.id ? 'Update ' + esc(D.no) : 'Save' + (nextId(D.no) ? ' · next ' + esc(nextId(D.no)) : '')) + ' ' + IC_OK : 'Next · ' + esc(STEPS[i + 1][1]) + ' ' + IC_NEXT;
+  $('#stepNext').classList.toggle('save', saveStep);
+  renderPointMode();
   if (st === 'photo') renderPhoto();
   wireForm(); updateReq();
 }
 var STEPS = [['type', 'Type'], ['support', 'Support'], ['pole', 'Pole'], ['head', 'Head'], ['stays', 'Stays'], ['photo', 'Photo'], ['more', 'More']];
 var curStep = 'type', showAllDesc = false;
+var STEP_T = {type: 'What do you see?', support: 'Support (BOQ)', pole: 'Pole', head: 'Head & equipment', stays: 'Stays & earthing', photo: 'Photo', more: 'Remarks'};
+var TYPE_ORDER = ['INT', 'STR', 'TOFF', 'TERM', 'TFO', 'LINK', 'TAP'];
+var IC_NEXT = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"></path></svg>';
+var IC_OK = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l4 4 10-10"></path></svg>';
+function segCls(k) { if (k === curStep) return 'cur'; var o = stepState(k); return o === 'ok' ? 'ok' : o === 'miss' && D._seen && D._seen[k] ? 'miss' : ''; }
+function descSummary(d) { var z = parseDesc(d); return [z.material, z.height && z.height + ' m', z.cls, z.poles === 2 ? 'H-pole' : z.poles && '1 pole', z.status].filter(Boolean).join(' · '); }
+function poleSum() { return D.status === 'Existing' ? 'Existing pole' : [D.material, poleHeight(D) && poleHeight(D) + ' m', D.poles === 2 ? 'H-pole' : ''].filter(Boolean).join(' · ') || 'Pole'; }
+function headSum() { return [D.insul, D.cat === 'TFO' && D.kva && (D.kva === 'Other' ? D.kvaOther : D.kva) + ' kVA'].filter(Boolean).join(' · ') || 'Head'; }
+function staySum() { return D.stayN ? D.stayN + ' stay' + (D.stayN > 1 ? 's' : '') : D._seen && D._seen.stays ? 'No stay' : 'Stays'; }
 function catalogFor(cat) {
   var re = {TAP: /EXISTING|TAP/i, INT: /INT|SUSP|1-9/i, STR: /STRAIN|INLINE|XARM|STR\b/i,
     TOFF: /T-?OFF/i, TERM: /STRAIN|STR\b|TERM/i, TFO: /TFO/i, LINK: /STRAIN|INLINE|STR\b/i}[cat];
@@ -377,7 +412,7 @@ function stepState(k) {
   if (k === 'photo') return D.photos.length ? 'ok' : 'miss';
   return D_._seen.more ? 'ok' : '';
 }
-function goStep(k) { D._seen = D._seen || {}; D._seen[curStep] = true; curStep = k; renderForm(); var fc = $('#formcard'); if (fc.getBoundingClientRect().top < 0 || fc.getBoundingClientRect().top > innerHeight * 0.6) fc.scrollIntoView({block: 'start'}); }
+function goStep(k) { D._seen = D._seen || {}; D._seen[curStep] = true; curStep = k; pcOpen = false; renderForm(); window.scrollTo(0, 0); }
 function nextStep(skipDone) {
   var i = STEPS.findIndex(function (s) { return s[0] === curStep; });
   for (var j = i + 1; j < STEPS.length; j++) { if (!skipDone || stepState(STEPS[j][0]) !== 'ok') return goStep(STEPS[j][0]); }
@@ -393,6 +428,7 @@ function wireForm() {
   var f = $('#form');
   each('[data-step-tab]', function (b) { b.onclick = function () { goStep(b.dataset.stepTab); }; }, $('#steps'));
   each('.cat', function (b) { b.onclick = function () { setCat(b.dataset.cat); showAllDesc = false; if (!D.pos && !cap) startCapture(); draftChanged(); goStep('support'); }; }, f);
+  each('[data-step-go]', function (b) { b.onclick = function () { goStep(b.dataset.stepGo); }; }, f);
   var tad = $('#toggleAllDesc'); if (tad) tad.onclick = function () { showAllDesc = !showAllDesc; renderForm(); };
   each('[data-seg]', function (g) {
     var name = g.dataset.seg;
@@ -419,7 +455,7 @@ function wireForm() {
   each('[data-multi] .opt', function (b) { b.onclick = function () { var v = b.dataset.v, i = D.obs.indexOf(v); if (i >= 0) D.obs.splice(i, 1); else D.obs.push(v); b.setAttribute('aria-pressed', i < 0); draftChanged(); }; }, f);
   each('[data-in]', function (e) { e.oninput = function () { D[e.dataset.in] = e.dataset.in === 'paint' ? e.value.trim().toUpperCase() : e.value; draftChanged(); refreshDesc(); }; }, f);
 }
-function refreshSteps() { each('[data-step-tab]', function (b) { var o = stepState(b.dataset.stepTab); b.className = 'step ' + (o === 'ok' ? 'ok' : o === 'miss' ? 'miss' : ''); b.querySelector('.dot').textContent = o === 'ok' ? '✓' : (STEPS.findIndex(function (s) { return s[0] === b.dataset.stepTab; }) + 1); }, $('#steps')); }
+function refreshSteps() { each('[data-step-tab]', function (b) { b.className = 'seg7 ' + segCls(b.dataset.stepTab); }, $('#steps')); }
 function refreshDesc() { var a = $('#gdesc'); if (a) a.textContent = descOf(D) || '—'; }
 function missing(r) {
   var m = [];
@@ -480,6 +516,7 @@ function saveStructure() {
   if (!D.cat) { toast('Choose the structure category'); return; }
   if (D.dgps && S.records.some(function (r) { return r.dgps === D.dgps && r.id !== D.id; }) && !confirm('DGPS point ID ' + D.dgps + ' is already used on another structure. Save anyway?')) return;
   if (S.records.some(function (r) { return r.lineId === D.lineId && r.no === D.no && r.id !== D.id; }) && !confirm('Structure number ' + D.no + ' already exists on this line. Save anyway?')) return;
+  var rdp = remoteDup(D); if (rdp.no && !confirm('Structure ' + D.no + ' is already recorded on this line by ' + (rdp.no[3] || 'another surveyor') + ' on another phone. Save anyway?')) return;
   var m = missing(D);
   if (m.length && !confirm('Missing: ' + m.join(', ') + '.\n\nSave anyway? It will be listed in Check.')) return;
   var now = new Date().toISOString(), rec = clone(D);
@@ -495,7 +532,7 @@ function saveStructure() {
   S.carry = {}; if ($('#repeatchk').checked) CARRY_KEYS.forEach(function (k) { S.carry[k] = rec[k]; });
   S.curLine = rec.lineId;
   newDraft(true);
-  persist(); renderAll(); syncSoon(); var pc = $('#pointcard'); if (pc) pc.scrollIntoView({block: 'start'});
+  persist(); renderAll(); syncSoon(); window.scrollTo(0, 0);
   toast((wasEdit ? 'Updated ' : 'Saved ') + recLabel(rec) + (wasEdit ? '' : ' · next: ' + D.no));
 }
 function newDraft(keepCarry) {
@@ -503,14 +540,14 @@ function newDraft(keepCarry) {
   if (keepCarry && $('#repeatchk').checked && S.carry) CARRY_KEYS.forEach(function (k) { if (S.carry[k] !== undefined) D[k] = clone(S.carry[k]); });
   D.dgps = nextId(S.lastDgps) || '';
   if (D.lineId) D.no = nextNo(D.lineId);
-  $('#btn_cancel').classList.add('hidden'); $('#btn_save').textContent = '💾 Save structure';
-  curStep = 'type'; showAllDesc = false;
+  $('#btn_cancel').classList.add('hidden');
+  curStep = 'type'; showAllDesc = false; pcOpen = false;
   draftChanged();
 }
 function editRecord(id) {
   var r = REC(id); if (!r) return;
   D = clone(r); S.curLine = D.lineId; curStep = 'type'; D._seen = {stays: true, more: true};
-  $('#btn_cancel').classList.remove('hidden'); $('#btn_save').textContent = '💾 Update structure';
+  $('#btn_cancel').classList.remove('hidden'); pcOpen = false;
   draftChanged(); showTab('capture'); renderCaptureAll(); toast('Editing ' + recLabel(r));
 }
 function cancelEdit() { newDraft(true); renderCaptureAll(); toast('Edit cancelled'); }
@@ -709,6 +746,7 @@ function qaIssues() {
     if (r.dgps && dg[r.dgps].length > 1) a.push(['fix', 'DGPS ID ' + r.dgps + ' used ' + dg[r.dgps].length + ' times']);
     if (nos[r.lineId + '|' + r.no].length > 1) a.push(['fix', 'Structure number ' + r.no + ' used ' + nos[r.lineId + '|' + r.no].length + ' times on the line']);
     if (r.pos && r.pos.acc > ACC_OK) a.push(['chk', 'Weak phone position ±' + fmtAcc(r.pos.acc) + ' m']);
+    var rd = remoteDup(r); if (rd.no) a.push(['fix', 'Same structure number recorded on another phone']); if (rd.dg) a.push(['chk', 'Same DGPS point ID used on another phone']);
     if (a.length) { by[r.id] = a; a.forEach(function (x) { all.push([x[0], x[1], r]); }); }
   });
   return {byRec: by, all: all};
@@ -726,7 +764,7 @@ function renderCheck() {
   h += grp(fix, 'To fix', 'var(--poor)', 'fix') + grp(chk, 'To check', 'var(--fair)', 'chk');
   $('#qacard').innerHTML = h;
   each('[data-ed]', function (b) { b.onclick = function () { editRecord(b.dataset.ed); }; }, $('#qacard'));
-  $('#n_chk').textContent = fix.length; $('#n_chk').style.background = fix.length ? 'var(--poor)' : '';
+  $('#n_chk').textContent = fix.length; $('#n_chk').style.background = fix.length ? 'var(--poor)' : ''; $('#n_chk').style.display = fix.length ? '' : 'none';
 }
 
 /* ===================================================================== export */
@@ -936,9 +974,9 @@ function restoreFile(input) {
 function renderCounts() {
   var rs = S.records, n = rs.filter(function (r) { return !r.exportedAt || r.exportedAt < r.updated; }).length, ph = rs.reduce(function (a, r) { return a + r.photos.length; }, 0);
   var cats = {}; rs.forEach(function (r) { cats[r.cat || '—'] = (cats[r.cat || '—'] || 0) + 1; });
-  $('#counts').innerHTML = '<div class="cnt"><span>Structures recorded</span><b>' + rs.length + '</b></div><div class="cnt"><span>Photos</span><b>' + ph + '</b></div><div class="cnt"><span>Not yet exported</span><b style="color:' + (n ? 'var(--poor)' : 'var(--good)') + '">' + n + '</b></div>' +
+  $('#counts').innerHTML = '<div class="cnt"><span>Structures recorded</span><b>' + rs.length + '</b></div><div class="cnt"><span>Photos</span><b>' + ph + '</b></div><div class="cnt"><span>Not yet exported to files</span><b style="color:' + (n && !S.sync.url ? 'var(--poor)' : 'var(--ink)') + '">' + n + '</b></div>' +
     '<div class="note" style="margin-top:8px">' + Object.keys(cats).map(function (k) { return (CAT[k] ? CAT[k].t : k === '—' ? 'No category' : k) + ': ' + cats[k]; }).join(' · ') + '</div>';
-  if ($('#syncinfo')) { var sp = syncPending().length; $('#syncinfo').innerHTML = S.sync.url ? 'Not yet in Google Drive: <b style="color:' + (sp ? 'var(--poor)' : 'var(--good)') + '">' + sp + '</b>' + (S.sync.last ? ' · last sync ' + stampTime(S.sync.last).slice(0, 16) : '') : 'Google Drive is not connected (Project tab).'; renderSyncLinks(); }
+  renderDrive();
   if (S.sync.url) n = syncPending().length + S.sync.del.length;
   var b = $('#n_send'); b.textContent = n; b.style.display = n ? '' : 'none'; b.style.background = n ? 'var(--poor)' : '';
   renderStorage();
@@ -958,13 +996,43 @@ function gsPost(o) {
     .then(function (t) { var j; try { j = JSON.parse(t); } catch (e) { throw new Error('the link does not answer like the WK sync script (check the /exec link and "Who has access: Anyone")'); } if (!j.ok) throw new Error(j.error || 'error'); return j; });
 }
 function blobB64(b) { return new Promise(function (res, rej) { var f = new FileReader(); f.onload = function () { res(String(f.result).split(',')[1]); }; f.onerror = rej; f.readAsDataURL(b); }); }
-function setSync(t) { var e = $('#syncstat'), e2 = $('#s_stat'); if (e) e.textContent = t; if (e2) e2.textContent = t; saveBadge(); }
+var syncMsg = '';
+function setSync(t) { syncMsg = t; var e2 = $('#s_stat'); if (e2) e2.textContent = t; saveBadge(); renderDrive(); }
+function renderDrive() {
+  var el = $('#drivecard'); if (!el) return;
+  if (!S.sync.url) {
+    el.innerHTML = '<div class="drivebox"><div><div class="t">Google Drive is not connected</div><div class="s">Open the setup link sent by the supervisor, or paste the link in Menu › Project.</div></div><button class="act" type="button" id="dr_set">Connect Google Drive</button></div>';
+    $('#dr_set').onclick = function () { showTab('project'); }; return;
+  }
+  var pend = syncPending(), n = pend.length + S.sync.del.length, sentPh = 0;
+  S.records.forEach(function (r) { r.photos.forEach(function (p) { if (p.driveId) sentPh++; }); });
+  var t = syncing ? 'Sending to Google Drive…' : n ? n + ' structure' + (n > 1 ? 's' : '') + ' waiting' : 'Google Drive is up to date';
+  var sub = syncing ? syncMsg : n ? (!navigator.onLine ? 'No network. They leave by themselves when it returns.' : syncErr ? 'Last try failed: ' + syncErr : 'They leave by themselves in a few seconds.') : 'Everything recorded on this phone is in the Drive.';
+  var recent = S.records.slice().sort(function (a, b) { return String(b.updated).localeCompare(String(a.updated)); }).slice(0, 6);
+  el.innerHTML = '<div class="drivebox ' + (n ? 'wait' : 'ok') + '"><div><div class="t">' + esc(t) + '</div><div class="s">' + esc(sub) + '</div></div><button class="mainbtn" id="ex_sync" type="button"' + (syncing ? ' disabled' : '') + '>Sync now</button></div>' +
+    '<div class="tiles"><div class="tile"><b>' + (S.records.length - pend.length) + '</b><span>in the Drive</span></div><div class="tile"><b>' + sentPh + '</b><span>photos sent</span></div><div class="tile"><b>' + (S.sync.last ? stampTime(S.sync.last).slice(11, 16) : '—') + '</b><span>last sync</span></div></div>' +
+    (recent.length ? '<div class="synclist">' + recent.map(function (r) { var w = pend.indexOf(r) >= 0; return '<div><i style="background:' + (w ? '#F59E0B' : '#16A34A') + '"></i><b>' + esc(r.no) + '</b>' + esc(catT(r)) + ' · ' + (w ? 'waiting' : 'sent' + (r.syncedAt ? ' ' + stampTime(r.syncedAt).slice(11, 16) : '')) + '</div>'; }).join('') + '</div>' : '') +
+    '<div class="golinks">' + (S.sync.sheet ? '<a href="' + esc(S.sync.sheet) + '" target="_blank" rel="noopener">Staking sheet</a>' : '') + (S.sync.kml ? '<a href="' + esc(S.sync.kml) + '" target="_blank" rel="noopener">Google Earth file</a>' : '') + (S.sync.folder ? '<a href="' + esc(S.sync.folder) + '" target="_blank" rel="noopener">Drive folder</a>' : '') + '</div>';
+  $('#ex_sync').onclick = function () { syncNow(true); };
+}
+/* structure numbers and DGPS IDs already in the Drive from other phones */
+var idxT = 0;
+function refreshIndex(force) {
+  if (!S.sync.url || !navigator.onLine || syncing || (!force && Date.now() - idxT < 120000)) return Promise.resolve();
+  idxT = Date.now();
+  return gsPost({a: 'index'}).then(function (r) { if (r.index) { S.sync.remote = {at: new Date().toISOString(), items: r.index}; persistSoon(); renderCapWarn(); } }).catch(function () {});
+}
+function remoteDup(r) {
+  var it = (S.sync && S.sync.remote && S.sync.remote.items) || [], ln = (LINE(r.lineId) || {}).name, out = {no: null, dg: null};
+  it.forEach(function (x) { if (!x || x[4] === r.id || REC(x[4])) return; if (!out.no && r.no && x[0] === ln && String(x[1]) === String(r.no)) out.no = x; if (!out.dg && r.dgps && String(x[2]) === String(r.dgps)) out.dg = x; });
+  return out;
+}
 function syncSoon() { if (!S.sync.url || !S.sync.auto) return; clearTimeout(syncT); syncT = setTimeout(function () { syncNow(false); }, 4000); }
 function syncNow(manual) {
   if (!S.sync.url) { if (manual) { toast('Set the Google Drive link first (Project tab)'); showTab('project'); } return Promise.resolve(); }
   if (syncing) { if (manual) toast('Sync already running'); return Promise.resolve(); }
   if (!navigator.onLine) { syncErr = 'offline'; setSync('Offline — sync will start when the phone has internet.'); return Promise.resolve(); }
-  var pend = syncPending(); if (!pend.length && !S.sync.del.length && !S.sync.trash.length && !manual) return Promise.resolve();
+  var pend = syncPending(); if (!pend.length && !S.sync.del.length && !S.sync.trash.length && !manual) return refreshIndex();
   syncing = true; syncErr = ''; setSync('Syncing with Google Drive…');
   var t0 = new Date().toISOString(), nph = 0, totph = pend.reduce(function (a, r) { return a + r.photos.filter(function (p) { return !p.driveId; }).length; }, 0), chain = Promise.resolve();
   pend.forEach(function (r) {
@@ -986,7 +1054,8 @@ function syncNow(manual) {
   }).then(function (res) {
     S.sync.del = S.sync.del.filter(function (x) { return sentDel.indexOf(x) < 0; }); S.sync.trash = S.sync.trash.filter(function (x) { return sentTrash.indexOf(x) < 0; });
     all.forEach(function (r) { if (r.updated <= t0 && r.photos.every(function (p) { return p.driveId; })) r.syncedAt = t0; });
-    S.sync.sheet = res.sheet || S.sync.sheet; S.sync.folder = res.folder || S.sync.folder;
+    S.sync.sheet = res.sheet || S.sync.sheet; S.sync.folder = res.folder || S.sync.folder; S.sync.kml = res.kml || S.sync.kml;
+    if (res.index) { S.sync.remote = {at: new Date().toISOString(), items: res.index}; idxT = Date.now(); }
     return gsPost({a: 'backup', json: JSON.stringify(backupObj(S.records.slice()))}).then(function () { return res; });
   }).then(function (res) {
     S.sync.last = new Date().toISOString(); persist();
@@ -996,7 +1065,7 @@ function syncNow(manual) {
     syncErr = (e && e.message) || String(e); persist();
     setSync('⚠ Sync failed: ' + syncErr + ' — the data stays on the phone, it will retry.');
     if (manual) toast('Sync failed: ' + syncErr);
-  }).then(function () { syncing = false; saveBadge(); renderCounts(); });
+  }).then(function () { syncing = false; saveBadge(); renderCounts(); renderCapWarn(); });
 }
 function renderCountsSafe() { if (curTab === 'send') renderCounts(); }
 function renderSyncLinks() {
@@ -1045,20 +1114,21 @@ function readSyncParams() {
 
 /* ===================================================================== navigation */
 var curTab = 'capture';
+function closeMenu() { var m = $('#menu'); if (m) m.classList.add('hidden'); }
 function showTab(t) {
-  curTab = t;
-  each('nav button', function (b) { b.setAttribute('aria-selected', b.dataset.tab === t); });
-  ['capture', 'list', 'project', 'check', 'send', 'guide'].forEach(function (x) { $('#tab-' + x).hidden = x !== t; });
+  curTab = t; closeMenu();
+  each('.bnav button', function (b) { b.setAttribute('aria-selected', b.dataset.tab === t); });
+  ['capture', 'map', 'list', 'project', 'check', 'send', 'guide'].forEach(function (x) { $('#tab-' + x).hidden = x !== t; });
   $('.savebar').style.display = t === 'capture' ? '' : 'none';
-  if (t === 'capture') setTimeout(function () { initMap(); if (LMap) LMap.invalidateSize(); }, 50);
+  if (t === 'map') setTimeout(function () { initMap(); if (LMap) { LMap.invalidateSize(); drawRecords(); } }, 60);
   if (t === 'list') renderList(); if (t === 'project') { renderProject(); renderSyncCard(); } if (t === 'check') renderCheck(); if (t === 'send') renderCounts();
   window.scrollTo(0, 0);
 }
 function renderProgress() {
   var l = LINE(D.lineId), today = new Date().toISOString().slice(0, 10), td = S.records.filter(function (r) { return String(r.created).slice(0, 10) === today; }).length;
-  $('#progress').textContent = (l ? l.name + ' · ' + lineRecs(l.id).length + ' str. · ' : '') + 'today ' + td + ' · total ' + S.records.length;
-  $('#zonelbl').textContent = [S.project.name, S.project.district].filter(Boolean).join(' · ').toUpperCase() || 'MV LINE AS-BUILT';
-  $('#n_all').textContent = S.records.length;
+  $('#hline').textContent = l ? l.name : (S.project.name || 'WK MV As-Built');
+  $('#progress').textContent = [S.project.district || S.project.name, (l ? lineRecs(l.id).length + ' str. · ' : '') + td + ' today'].filter(Boolean).join(' · ');
+  $('#n_all').textContent = S.records.length; $('#n_all').style.display = S.records.length ? '' : 'none';
 }
 function renderCaptureAll() { renderStructHead(); renderPos(); renderForm(); renderProgress(); drawRecords(); }
 function renderAll() { renderCaptureAll(); renderCounts(); renderCheck(); if (curTab === 'list') renderList(); if (curTab === 'project') renderProject(); }
@@ -1075,20 +1145,22 @@ function closeGate() {
 var deferredInstall = null;
 function init() {
   each('nav button', function (b) { b.onclick = function () { showTab(b.dataset.tab); }; });
-  $('#g_ok').onclick = closeGate; $('#agentpill').onclick = openGate;
+  $('#g_ok').onclick = closeGate; $('#agentpill').onclick = function () { closeMenu(); openGate(); };
+  $('#menuBtn').onclick = function () { $('#menu').classList.toggle('hidden'); };
+  $('#menu').onclick = function (e) { if (e.target.id === 'menu') closeMenu(); };
+  each('[data-go]', function (b) { b.onclick = function () { showTab(b.dataset.go); }; });
+  $('#brandBtn').onclick = function () { showTab('capture'); pcOpen = true; renderPointMode(); window.scrollTo(0, 0); };
+  $('#pcMini').onclick = function () { pcOpen = true; renderPointMode(); };
   $('#capBtn').onclick = startCapture; $('#useBtn').onclick = function () { finishCapture(); };
   $('#lineSel').onchange = function () { if ($('#lineSel').value) changeLine($('#lineSel').value); };
   $('#btnNewLine').onclick = function () { openLineModal(null); }; $('#btnNewLine2').onclick = function () { openLineModal(null); };
   $('#lm_ok').onclick = saveLine; $('#lm_cancel').onclick = function () { $('#lineModal').classList.add('hidden'); }; $('#lm_del').onclick = deleteLine;
-  $('#f_no').oninput = function () { D.no = $('#f_no').value.trim().toUpperCase(); draftChanged(); renderCapWarn(); $('#selreq').textContent = D.no ? '✓' : 'required'; $('#selreq').className = D.no ? 'ok' : 'req'; };
+  $('#f_no').oninput = function () { D.no = $('#f_no').value.trim().toUpperCase(); draftChanged(); renderCapWarn(); renderPointMode(); $('#selreq').textContent = D.no ? '✓' : 'required'; $('#selreq').className = D.no ? 'ok' : 'req'; };
   $('#f_dgps').oninput = function () { D.dgps = $('#f_dgps').value.trim().toUpperCase(); draftChanged(); renderCapWarn(); };
   $('#photoIn').onchange = function () { onPhoto($('#photoIn')); };
-  $('#btn_save').onclick = saveStructure; $('#btn_cancel').onclick = cancelEdit;
+  $('#btn_cancel').onclick = cancelEdit;
   $('#stepPrev').onclick = function () { var i = STEPS.findIndex(function (s) { return s[0] === curStep; }); if (i > 0) goStep(STEPS[i - 1][0]); };
-  $('#stepNext').onclick = function () { var i = STEPS.findIndex(function (s) { return s[0] === curStep; }); if (i === STEPS.length - 1) saveStructure(); else goStep(STEPS[i + 1][0]); };
-  var mapOn = true; try { mapOn = localStorage.getItem('wkmv.map') !== '0'; } catch (e) {}
-  function applyMap() { $('#mapbody').style.display = mapOn ? '' : 'none'; $('#mapToggle').textContent = mapOn ? '▾ Map' : '▸ Map'; $('#mapToggle').setAttribute('aria-pressed', mapOn); if (mapOn) setTimeout(function () { initMap(); if (LMap) LMap.invalidateSize(); }, 60); }
-  $('#mapToggle').onclick = function () { mapOn = !mapOn; try { localStorage.setItem('wkmv.map', mapOn ? '1' : '0'); } catch (e) {} applyMap(); }; applyMap();
+  $('#stepNext').onclick = function () { var i = STEPS.findIndex(function (s) { return s[0] === curStep; }); if (curStep === 'photo' || curStep === 'more') saveStructure(); else goStep(STEPS[i + 1][0]); };
   function hdr() { document.documentElement.style.setProperty('--hdrh', $('header').offsetHeight + 'px'); } window.addEventListener('resize', hdr); setTimeout(hdr, 100);
   $('#r_line').onchange = renderList; $('#r_search').oninput = renderList;
   ['#p_name', '#p_dist', '#p_client', '#p_contr', '#p_catalog'].forEach(function (s) { $(s).onchange = saveProjectFields; });
@@ -1096,7 +1168,6 @@ function init() {
   $('#btnCatReset').onclick = function () { if (!confirm('Replace the list by the default support descriptions?')) return; S.project.catalog = DEFAULT_CATALOG.slice(); persist(); renderProject(); renderForm(); };
   $('#mapMe').onclick = function () { followMe = !followMe; $('#mapMe').setAttribute('aria-pressed', followMe); startWatch(); if (followMe && live && LMap) LMap.setView([live.lat, live.lon], Math.max(LMap.getZoom(), 17)); };
   $('#mapFit').onclick = fitLine; $('#mapFs').onclick = toggleFs; $('#mapSave').onclick = saveViewOffline;
-  $('#ex_sync').onclick = function () { syncNow(true); };
   $('#s_test').onclick = testSync; $('#s_now').onclick = function () { if (saveSyncFields()) syncNow(true); }; $('#s_share').onclick = shareSyncLink; $('#s_copy').onclick = copyScript;
   ['#s_url', '#s_key', '#s_auto'].forEach(function (x) { $(x).onchange = saveSyncFields; });
   window.addEventListener('online', function () { syncSoon(); });
@@ -1127,7 +1198,7 @@ function init() {
   if (!D.id) { delete D.assembly; delete D.asmManual; delete D.from; }
   if (D.lineId && !LINE(D.lineId)) D.lineId = S.lines.length ? S.lines[0].id : null;
   if (D.lineId && !D.no && !D.id) D.no = nextNo(D.lineId);
-  if (D.id) { $('#btn_cancel').classList.remove('hidden'); $('#btn_save').textContent = '💾 Update structure'; }
+  if (D.id) $('#btn_cancel').classList.remove('hidden');
   $('#agentpill').textContent = '👤 ' + (S.agent.name || 'Set surveyor');
   readSyncParams();
   renderAll(); showTab('capture'); startWatch(); saveBadge(); syncSoon();

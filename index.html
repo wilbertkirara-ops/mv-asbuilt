@@ -6,9 +6,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>WK MV As-Built</title>
 <meta name="author" content="Eng. Wilbert KIRARA — Expert Surveyor in Electrical Power Lines">
-<meta name="theme-color" content="#0f172a">
+<meta name="theme-color" content="#0B1220">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="favicon-32.png" sizes="32x32">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -239,11 +240,135 @@
   .step .dot{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;font-size:11px;background:#e2e8f0;color:#475569}
   .step.ok .dot{background:var(--good);color:#fff}.step.miss .dot{background:#fee2e2;color:var(--poor)}
   .step[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent2)}
-  #formreq,#phreq,#posreq{display:none!important}
+  #formreq,#phreq,#posreq,#selreq{display:none!important}
   .stepnav{display:grid;grid-template-columns:1fr 2fr;gap:8px;margin-top:14px}
   .chips5 .opt{min-width:52px;text-align:center;font:800 17px var(--mono)}
   .sumline{font-size:13px;background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46;border-radius:10px;padding:8px 10px;margin-bottom:10px}
   .linkbtn{border:0;background:none;color:var(--accent);font-weight:700;font-size:13px;padding:4px 0}
+
+  /* ============ v2 design (mv7): amber MV identity, sunlight contrast, bottom navigation ============ */
+  @font-face{font-family:Barlow;font-weight:500;font-display:swap;src:url(fonts/barlow-latin-500-normal.woff2) format("woff2")}
+  @font-face{font-family:Barlow;font-weight:600;font-display:swap;src:url(fonts/barlow-latin-600-normal.woff2) format("woff2")}
+  @font-face{font-family:Barlow;font-weight:700;font-display:swap;src:url(fonts/barlow-latin-700-normal.woff2) format("woff2")}
+  @font-face{font-family:Barlow;font-weight:800;font-display:swap;src:url(fonts/barlow-latin-800-normal.woff2) format("woff2")}
+  @font-face{font-family:"JetBrains Mono";font-weight:600;font-display:swap;src:url(fonts/jetbrains-mono-latin-600-normal.woff2) format("woff2")}
+  @font-face{font-family:"JetBrains Mono";font-weight:700 800;font-display:swap;src:url(fonts/jetbrains-mono-latin-700-normal.woff2) format("woff2")}
+  :root{--ink:#0B1220;--ink2:#0B1220;--muted:#475569;--line:#D8DEE6;--bg:#EEF1F5;--accent:#0B1220;--accent2:#F59E0B;--amber:#F59E0B;--amberT:#92400E;
+    --good:#15803D;--fair:#B45309;--poor:#B91C1C;--sans:Barlow,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;--mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;--navh:62px}
+  html,body{font:500 16px/1.42 var(--sans)}
+  header .hrow{padding:8px 12px;gap:9px}
+  header .logo{width:32px;height:32px;border-radius:8px}
+  .brand{flex:1 1 auto;min-width:0;background:none;border:0;color:#fff;text-align:left;padding:0;font:800 16.5px/1.15 var(--sans);overflow:hidden}
+  .brand>span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .brand small{display:flex;gap:6px;font:600 12.5px var(--sans);color:#CBD5E1;white-space:nowrap;overflow:hidden}
+  .brand small span:empty{display:none}
+  #savestate{font-weight:700}#syncpill{font-weight:700}
+  .gpschip{padding:6px 10px;gap:7px;border-radius:99px;background:#13263A;border:1px solid #1F3B57;flex:0 0 auto}
+  .gpschip .big{font:700 15px var(--mono);letter-spacing:0}
+  .gpschip .src{display:none}
+  .gpschip .dot{width:10px;height:10px}
+  .gpsmsg{max-width:780px;margin:0 auto;padding:0 12px 8px;font-size:13px;font-weight:600;color:#FDE68A}
+  .menubtn{background:none;border:0;color:#fff;width:40px;height:40px;border-radius:10px;display:grid;place-items:center;flex:0 0 auto}
+  .menubtn:active{background:#1E293B}
+  .sheet{position:fixed;inset:0;z-index:1900;background:rgba(11,18,32,.55);display:flex;align-items:flex-start;justify-content:flex-end;padding:calc(54px + var(--safe-t)) 10px 10px}
+  .sheetbox{background:#fff;border-radius:16px;width:min(330px,100%);padding:8px;box-shadow:0 20px 50px rgba(0,0,0,.35);display:flex;flex-direction:column;gap:2px}
+  .mrow{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:0;background:none;padding:13px 12px;border-radius:10px;font:700 16px var(--sans);color:var(--ink);min-height:48px}
+  .mrow:active,.mrow:hover{background:#F1F5F9}
+  .mrow svg{flex:0 0 auto}
+  .sheet .about{margin:6px 4px 4px}
+  .wrap{padding:12px 12px calc(var(--navh) + 96px + var(--safe-b))}
+  .bnav{position:fixed;left:0;right:0;bottom:0;z-index:1150;background:var(--ink);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:4px 4px calc(6px + var(--safe-b));max-width:none;overflow:visible}
+  .bnav button{display:flex;flex-direction:column;align-items:center;gap:2px;border:0;background:none;color:#CBD5E1;font:700 12.5px var(--sans);padding:6px 0 2px;position:relative;min-height:52px;border-bottom:0}
+  .bnav button[aria-selected="true"]{color:var(--amber);font-weight:800}
+  .bnav button b{position:absolute;top:2px;left:calc(50% + 7px);margin:0;min-width:18px;height:18px;padding:0 5px;border-radius:99px;font:800 11px/18px var(--sans);background:#334155;color:#fff}
+  .bnav button[aria-selected="true"] b{background:#334155;color:#fff}
+  .bnav svg{width:24px;height:24px}
+  .savebar{bottom:calc(var(--navh) + var(--safe-b));padding:8px 12px;background:#fff;border-top:1px solid var(--line)}
+  .savebar .in{gap:10px}
+  .backbtn{flex:0 0 56px;height:56px;border-radius:14px;border:2px solid #CBD5E1;background:#fff;display:grid;place-items:center;color:var(--ink)}
+  .backbtn:disabled{opacity:.35}
+  .mainbtn{flex:1 1 auto;min-height:56px;border-radius:14px;border:0;background:var(--amber);color:var(--ink);font:800 19px var(--sans);display:flex;align-items:center;justify-content:center;gap:8px;padding:0 10px}
+  .mainbtn.save{background:var(--amber)}
+  .mainbtn:active{filter:brightness(.95)}
+  .toast{bottom:calc(var(--navh) + 86px + var(--safe-b));background:var(--ink)}
+  .card{border-color:var(--line);border-radius:16px}
+  label,.lab{font-size:12.5px;color:#475569;letter-spacing:.02em}
+  label em,.lab em{color:#64748B}
+  input,select,textarea{border:2px solid #CBD5E1;border-radius:12px;font-size:17px}
+  input:focus,select:focus,textarea:focus{border-color:var(--amber);box-shadow:0 0 0 3px rgba(245,158,11,.25)}
+  input.big{font:700 24px var(--mono);letter-spacing:0;padding:9px 10px;background:#F8FAFC}
+  .note{font-size:14px;color:#475569}
+  button.act{border-radius:12px;font-size:16px;font-weight:800;min-height:48px}
+  button.act.ghost{border:2px solid #CBD5E1;color:var(--ink)}
+  .opt{border:2px solid #CBD5E1;border-radius:12px;font-size:15.5px;font-weight:700;color:var(--ink);min-height:48px}
+  .opt[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:#fff}
+  .opts.seg{border:2px solid #CBD5E1;border-radius:12px}
+  .opts.seg .opt{border-left:2px solid #CBD5E1}
+  .tgl{border:2px solid #CBD5E1;border-radius:12px;font-size:15px;font-weight:700;min-height:48px}
+  .fsec{font-size:12.5px;color:#334155}
+  /* point card */
+  #pointcard .pcfull{padding:12px}
+  #pointcard.compact .pcfull{display:none}
+  .pcmini{display:none;width:100%;border:0;background:#fff;padding:11px 14px;align-items:center;gap:10px;text-align:left;color:var(--ink);font:700 15px var(--sans);min-height:52px}
+  #pointcard.compact .pcmini{display:flex}
+  .pcmini .no{font:700 18px var(--mono)}.pcmini .dg{font:700 18px var(--mono);color:#475569}
+  .pcmini .ct{margin-left:auto;background:var(--ink);color:#fff;border-radius:99px;padding:4px 10px;font-size:13px;font-weight:800;white-space:nowrap}
+  .pcmini .gp{font-size:13.5px;font-weight:800;white-space:nowrap}
+  .lnsel{display:flex;gap:8px;margin-bottom:10px}.lnsel select{flex:1;min-width:0;font-weight:700}.lnsel .act{width:auto;padding:0 14px;flex:0 0 auto}
+  #capwarn:not(:empty){padding:0 12px 10px}
+  #btn_cancel{margin:0 12px 12px;width:calc(100% - 24px)}
+  .posrow{background:#fff;border:0;padding:0;margin-top:12px}
+  .ring.sm{width:56px;height:56px}
+  .capinfo .st{font-size:16px}.capinfo .mono{font:600 13px var(--mono)}
+  /* steps */
+  .formcard{border-top:0}
+  .stepbar{padding:12px 14px 6px}
+  .segs{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+  .seg7{height:22px;border:0;background:none;padding:8px 0;display:block;position:relative}
+  .seg7::before{content:"";position:absolute;left:0;right:0;top:8px;height:6px;border-radius:3px;background:#CBD5E1}
+  .seg7.ok::before{background:var(--ink)}.seg7.miss::before{background:#FCA5A5}.seg7.cur::before{background:var(--amber)}
+  .stephead{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-top:4px}
+  .stephead b{font-size:21px;font-weight:800}
+  .stephead span{font-size:13.5px;font-weight:700;color:#475569;white-space:nowrap}
+  .cats{gap:8px}
+  .cat{border:2px solid var(--line);border-radius:14px;min-height:64px;padding:10px;box-shadow:none}
+  .cat b{font-size:16px}.cat small{font-size:12.5px;color:#475569}
+  .cat svg{width:28px;height:28px;stroke-width:2}
+  .cat.wide{grid-column:1/-1}
+  .cat[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:#fff;box-shadow:none}
+  .cat[aria-pressed="true"] svg{stroke:var(--amber)}
+  .cat[aria-pressed="true"] small{color:#CBD5E1}
+  .catlist{border:0;padding:0;background:none;gap:7px}
+  .catlist .opt{font:700 17px var(--mono);padding:12px 14px;min-height:52px;border-radius:12px;color:var(--ink)}
+  .catlist .opt[aria-pressed="true"]{background:#FFF7E6;border-color:var(--amber);color:var(--ink)}
+  .catlist .opt small{display:block;font:700 13.5px var(--sans);color:var(--amberT);margin-top:3px}
+  .linkbtn{color:var(--amberT);font-size:15px;font-weight:800;padding:10px 2px}
+  .sumline{background:#FFF7E6;border-color:#FCD34D;color:#78350F;font-size:14px;font-weight:600}
+  .photobig{border:2px dashed #F59E0B;background:#FFF7E6;min-height:220px;justify-content:center}
+  .photobig b{font-size:19px}
+  .onephoto img{max-height:50vh}
+  .checklist{margin-top:12px;border:1px solid var(--line);border-radius:14px;padding:10px 12px;display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;font-size:14.5px;font-weight:700}
+  .checklist .no{color:var(--fair)}
+  /* map tab */
+  #tab-map #map{height:calc(100dvh - var(--hdrh,60px) - var(--navh) - 150px);min-height:320px}
+  /* drive tab */
+  .drivebox{border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:12px;margin-bottom:12px;border:2px solid var(--line);background:#fff}
+  .drivebox.wait{background:#FFF7E6;border-color:var(--amber)}
+  .drivebox.ok{background:#F0FDF4;border-color:#86EFAC}
+  .drivebox .t{font-size:20px;font-weight:800;line-height:1.2}.drivebox .s{font-size:14.5px;font-weight:600;color:#334155}
+  .tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
+  .tile{background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px}.tile b{display:block;font:700 22px var(--mono)}.tile span{font-size:13px;font-weight:700;color:#475569}
+  .synclist{background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-bottom:12px}
+  .synclist div{display:flex;align-items:center;gap:10px;padding:11px 14px;border-bottom:1px solid #E5E9EF;font-size:14px;font-weight:600;color:#475569}
+  .synclist div:last-child{border-bottom:0}
+  .synclist i{width:10px;height:10px;border-radius:50%;flex:0 0 auto}.synclist b{font:700 15px var(--mono);color:var(--ink)}
+  .golinks{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+  .golinks a{min-height:48px;border-radius:12px;border:2px solid #CBD5E1;background:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:15px;color:var(--ink);text-decoration:none;text-align:center;padding:4px}
+  details.card>summary{cursor:pointer;list-style:none}
+  details.card>summary::-webkit-details-marker{display:none}
+  .exbtn.main{background:var(--ink);border-color:var(--ink)}
+  .credit{padding-bottom:calc(var(--navh) + 100px + var(--safe-b))}
+  #mapcard{margin-bottom:0}
 </style>
 </head>
 <body>
@@ -285,33 +410,64 @@
 <header>
   <div class="hrow">
     <img class="logo" src="logo-mark.png" alt="">
-    <div class="brand">WK MV As-Built<small id="zonelbl">MV LINE AS-BUILT</small><small class="by"><img class="au" src="author.png" alt="">Eng. Wilbert KIRARA</small></div>
-    <span class="hsp"></span>
-    <button type="button" id="btn_update" class="updbtn" title="Get the newest version of the app">⟳<span> Update</span></button>
-    <button class="agent" id="agentpill">👤 —</button>
+    <button type="button" class="brand" id="brandBtn" aria-label="Line and structure"><span id="hline">WK MV As-Built</span><small><span id="progress"></span><span id="savestate"></span><span id="syncpill"></span></small></button>
+    <div class="gpschip wait" id="gpsChip"><span class="dot"></span><span class="big" id="gpsBig">—</span><span class="src" id="gpsSrc">GPS</span></div>
+    <button type="button" class="menubtn" id="menuBtn" aria-label="Menu"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"></circle><circle cx="12" cy="12" r="2"></circle><circle cx="12" cy="19" r="2"></circle></svg></button>
   </div>
-  <div class="gpsbar">
-    <div class="gpschip wait" id="gpsChip"><span class="dot"></span><span class="big" id="gpsBig">—</span><span class="lbl" id="gpsLbl">Starting GPS…</span><span class="src" id="gpsSrc">GPS</span></div>
-  </div>
-  <div class="progress" id="progress"></div>
-  <nav role="tablist">
-    <button role="tab" aria-selected="true" data-tab="capture">Capture</button>
-    <button role="tab" aria-selected="false" data-tab="list">Records<b id="n_all">0</b></button>
-    <button role="tab" aria-selected="false" data-tab="project">Project</button>
-    <button role="tab" aria-selected="false" data-tab="check">Check<b id="n_chk">0</b></button>
-    <button role="tab" aria-selected="false" data-tab="send">Export<b id="n_send">0</b></button>
-    <button role="tab" aria-selected="false" data-tab="guide">Guide</button>
-  </nav>
+  <div class="gpsmsg" id="gpsLbl">Starting GPS…</div>
 </header>
+
+<div id="menu" class="sheet hidden" role="dialog" aria-label="Menu">
+  <div class="sheetbox">
+    <button type="button" class="mrow" id="agentpill">👤 —</button>
+    <button type="button" class="mrow" data-go="project"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"></path></svg>Project, lines &amp; Google Drive</button>
+    <button type="button" class="mrow" data-go="guide"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 16v-4M12 8h.01"></path></svg>Guide</button>
+    <button type="button" class="mrow" id="btn_update"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"></path></svg>Update the app</button>
+    <div class="about"><img class="aubig" src="author.png" alt=""><div><b>Eng. Wilbert KIRARA</b><span>Expert Surveyor in Electrical Power Lines</span></div></div>
+  </div>
+</div>
 
 <div class="wrap">
   <div id="storagewarn" class="flag bad" style="display:none"><b>This phone is not saving to disk.</b> Export your package now and tell the supervisor.</div>
 
   <!-- ================= CAPTURE ================= -->
   <section id="tab-capture">
+    <div class="card flush" id="pointcard">
+      <button type="button" class="pcmini" id="pcMini"></button>
+      <div class="pcfull">
+        <div class="lnsel"><select id="lineSel" aria-label="Line"></select><button class="act ghost" id="btnNewLine">＋ Line</button></div>
+        <div class="grid2" style="gap:8px">
+          <div class="field" style="margin:0"><label for="f_no">Structure</label><input id="f_no" class="big" autocomplete="off" autocapitalize="characters"></div>
+          <div class="field" style="margin:0"><label for="f_dgps">DGPS point ID</label><input id="f_dgps" class="big" autocomplete="off" autocapitalize="characters" placeholder="P125"></div>
+        </div>
+        <div class="posrow">
+          <div class="ring sm" id="ring"><div><b id="ringVal">—</b><small id="ringSub"></small></div></div>
+          <div class="capinfo"><div class="st" id="capState">No position yet</div><div class="mono" id="capXY">E —  ·  N —</div><div id="capMeta" style="font-size:12.5px;color:var(--muted)"></div></div>
+          <div class="posbtns"><button class="act ghost" id="capBtn">GPS</button><button class="act warn hidden" id="useBtn">Use</button></div>
+        </div>
+        <span class="hidden" id="posreq"></span><span class="hidden" id="selreq"></span>
+      </div>
+      <div id="capwarn"></div>
+      <button class="act ghost hidden" id="btn_cancel">Cancel edit</button>
+    </div>
+
+    <div class="card formcard flush" id="formcard">
+      <div class="stepbar"><div class="segs" id="steps"></div><div class="stephead"><b id="stepTitle"></b><span id="stepHint"></span></div></div>
+      <div class="pad" style="padding-top:6px">
+        <div id="form"></div>
+        <label style="display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--muted);font-weight:600;margin-top:14px;text-transform:none;letter-spacing:0">
+          <input type="checkbox" id="repeatchk" checked style="width:20px;height:20px;flex:0 0 auto"> After saving, keep the foundation type
+        </label>
+      </div>
+      <input type="file" id="photoIn" accept="image/*" capture="environment" class="hidden">
+      <span class="hidden" id="formreq"></span><span class="hidden" id="phreq"></span>
+    </div>
+  </section>
+
+  <!-- ================= MAP ================= -->
+  <section id="tab-map" hidden>
     <div class="card flush" id="mapcard">
       <div class="mapbar">
-        <button id="mapToggle" aria-pressed="true">▾ Map</button>
         <button id="mapMe" aria-pressed="false">◎ Me</button>
         <button id="mapFit">↔ Line</button>
         <button id="mapFs">⛶</button>
@@ -325,36 +481,6 @@
       </div>
     </div>
 
-    <div class="card flush" id="pointcard">
-      <div class="ch"><span class="n">●</span> Point <span class="req" id="selreq">required</span></div>
-      <div class="pad" style="padding-bottom:10px">
-        <div class="field" style="margin-bottom:8px"><div style="display:flex;gap:6px"><select id="lineSel" style="flex:1;min-width:0" aria-label="Line"></select><button class="act ghost" id="btnNewLine" style="width:auto;padding:0 12px">＋ Line</button></div></div>
-        <div class="grid2" style="gap:8px">
-          <div class="field" style="margin:0"><label for="f_no">Structure</label><input id="f_no" class="big" autocomplete="off" autocapitalize="characters"></div>
-          <div class="field" style="margin:0"><label for="f_dgps">DGPS point ID</label><input id="f_dgps" class="big" autocomplete="off" autocapitalize="characters" placeholder="P125"></div>
-        </div>
-        <div class="posrow">
-          <div class="ring sm" id="ring"><div><b id="ringVal">—</b><small id="ringSub"></small></div></div>
-          <div class="capinfo"><div class="st" id="capState">No position yet</div><div class="mono" id="capXY">E —  ·  N —</div><div id="capMeta" style="font-size:11.5px;color:var(--muted)"></div></div>
-          <div class="posbtns"><button class="act" id="capBtn">🛰 GPS</button><button class="act warn hidden" id="useBtn">Use</button></div>
-        </div>
-        <span class="hidden" id="posreq"></span>
-        <div id="capwarn"></div>
-      </div>
-    </div>
-
-    <div class="card formcard flush" id="formcard">
-      <div class="steps" id="steps"></div>
-      <div class="pad" style="padding-top:12px">
-        <div id="form"></div>
-        <div class="stepnav"><button class="act ghost" id="stepPrev">‹ Back</button><button class="act dark" id="stepNext">Next ›</button></div>
-        <label style="display:flex;align-items:center;gap:10px;font-size:12.5px;color:var(--muted);font-weight:600;margin-top:12px">
-          <input type="checkbox" id="repeatchk" checked style="width:18px;height:18px;flex:0 0 auto"> After saving, keep the foundation type
-        </label>
-      </div>
-      <input type="file" id="photoIn" accept="image/*" capture="environment" class="hidden">
-      <span class="hidden" id="formreq"></span><span class="hidden" id="phreq"></span>
-    </div>
   </section>
 
   <!-- ================= RECORDS ================= -->
@@ -426,21 +552,20 @@
 
   <!-- ================= EXPORT ================= -->
   <section id="tab-send" hidden>
+    <div id="drivecard"></div>
     <div class="card" id="counts"></div>
-    <div class="card flush">
-      <div class="ch">Export</div>
+    <details class="card flush" id="exportbox">
+      <summary class="ch">⬇ Export files — no internet, or to send by e-mail</summary>
       <div class="pad exgrid">
         <div class="field" style="margin:0"><label for="exScope">What to export</label>
           <select id="exScope"><option value="new">Not yet exported</option><option value="all">Everything on this phone</option><option value="line">Only the current line</option></select></div>
-        <button class="exbtn main" id="ex_sync" style="background:#15803d"><span class="ex-ic" style="background:rgba(255,255,255,.2)">DRIVE</span><span><b>Sync to Google Drive</b><small>Sheet + Google Earth + photos + restore file, in your Drive</small></span></button>
-        <div class="note" id="syncinfo" style="margin:0"></div><p class="note" id="syncstat" style="margin:0"></p><p class="note synclinks" style="margin:0"></p>
         <button class="exbtn" id="ex_pkg"><span class="ex-ic" style="background:#0f766e">ZIP</span><span><b>Complete package</b><small>Staking CSV (quantities) + stamped photos + Google Earth + backup</small></span></button>
         <button class="exbtn" id="ex_send"><span class="ex-ic" style="background:#0f172a">SEND</span><span><b>Send file for the supervisor</b><small>Small file with all structures, no photos (.wkmv.json) — WhatsApp it every evening</small></span></button>
         <button class="exbtn" id="ex_kmz"><span class="ex-ic" style="background:#0369a1">KMZ</span><span><b>Google Earth</b><small>All structures on this phone: every staking-table field + the photo</small></span></button>
         <button class="exbtn" id="ex_csv"><span class="ex-ic" style="background:#d97706">CSV</span><span><b>Staking CSV only</b><small>One row per structure, by line and number</small></span></button>
         <p class="note" id="exstat" style="margin:0"></p>
       </div>
-    </div>
+    </details>
     <div class="card flush">
       <div class="ch">🛟 Backup &amp; restore</div>
       <div class="pad exgrid">
@@ -476,8 +601,8 @@
       <h2 style="margin-top:0">One structure</h2>
       <ol class="note" style="padding-left:18px;margin:0">
         <li><b>DGPS first.</b> Store the point on the receiver at the centre of the pole (H-pole: centre between the poles). Note its point ID.</li>
-        <li><b>Line and structure number</b> (proposed automatically, check it).</li>
-        <li>Type the <b>DGPS point ID</b> exactly as on the receiver (it goes up by one by itself), then <b>Capture position</b> with the phone at the foot of the pole.</li>
+        <li><b>Line and structure number</b> (proposed automatically, check it). The app warns if another phone already used the same number on the line.</li>
+        <li>Type the <b>DGPS point ID</b> exactly as on the receiver (it goes up by one by itself), then capture the position with the phone at the foot of the pole: it starts by itself when you choose the type, and the phone <b>beeps and vibrates</b> when the position is ready.</li>
         <li><b>Type</b>: what you see on the pole (intermediate on pin / post insulators, strain on disc insulators, T-off, terminal, transformer, link). <b>No angle to estimate</b>: the office computes it from the DGPS points.</li>
         <li><b>Support</b>: tap the description from the BOQ list; material, height, class and number of poles fill in by themselves. Then check <b>Pole</b>, <b>Head</b> (cross-arm, insulators, equipment) and <b>Stays</b>.</li>
         <li><b>Photo</b>: one photo of the whole structure (pole, head and stays in the frame). <b>Save</b>.</li>
@@ -504,7 +629,15 @@
 </div>
 <div class="credit">WK MV As-Built · created by <img class="au" src="author.png" alt=""><b>Eng. Wilbert KIRARA</b> · Expert Surveyor in Electrical Power Lines</div>
 
-<div class="savebar"><div class="in"><div class="st"><div id="savestate" style="color:var(--good)">✓ saved on phone</div><div id="syncpill"></div></div><button class="act ghost hidden" id="btn_cancel" style="flex:0 0 auto;width:auto;padding:13px 12px">Cancel edit</button><button class="act" id="btn_save">💾 Save structure</button></div></div>
+<div class="savebar"><div class="in"><button type="button" class="backbtn" id="stepPrev" aria-label="Previous step"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></button><button type="button" class="mainbtn" id="stepNext">Next</button></div></div>
+<nav class="bnav" role="tablist">
+  <button role="tab" aria-selected="true" data-tab="capture"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"></circle><path d="M12 2v4M12 18v4M2 12h4M18 12h4"></path><circle cx="12" cy="12" r="2"></circle></svg>Survey</button>
+  <button role="tab" aria-selected="false" data-tab="map"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"></path><path d="M9 4v14M15 6v14"></path></svg>Map</button>
+  <button role="tab" aria-selected="false" data-tab="list"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h1M3 12h1M3 18h1"></path></svg>Records<b id="n_all">0</b></button>
+  <button role="tab" aria-selected="false" data-tab="check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l4 4 10-10"></path></svg>Check<b id="n_chk">0</b></button>
+  <button role="tab" aria-selected="false" data-tab="send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18h10a4 4 0 0 0 .5-8A6 6 0 0 0 6 9a4.5 4.5 0 0 0 1 9z"></path></svg>Drive<b id="n_send">0</b></button>
+</nav>
+<button class="act ghost hidden" id="btn_cancel" style="flex:0 0 auto;width:auto;padding:13px 12px">Cancel edit</button><button class="act" id="btn_save">💾 Save structure</button></div></div>
 <div class="toast" id="toast"></div>
 
 <script src="leaflet/leaflet.js"></script>

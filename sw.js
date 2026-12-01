@@ -1,9 +1,11 @@
 // WK MV As-Built — offline app shell. Bump CACHE on every release.
-var CACHE = 'wkmv-v6';
+var CACHE = 'wkmv-v7';
 var ASSETS = ['./', './index.html', './app.js', './manifest.webmanifest',
   './leaflet/leaflet.js', './leaflet/leaflet.css', './leaflet/images/layers.png', './leaflet/images/layers-2x.png',
   './leaflet/images/marker-icon.png', './leaflet/images/marker-icon-2x.png', './leaflet/images/marker-shadow.png',
-  './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png', './favicon-32.png', './logo-mark.png', './author.png'];
+  './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png', './favicon-32.png', './logo-mark.png', './author.png', './icon.svg',
+  './fonts/barlow-latin-500-normal.woff2', './fonts/barlow-latin-600-normal.woff2', './fonts/barlow-latin-700-normal.woff2', './fonts/barlow-latin-800-normal.woff2',
+  './fonts/jetbrains-mono-latin-600-normal.woff2', './fonts/jetbrains-mono-latin-700-normal.woff2'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(ASSETS); }).then(function () { return self.skipWaiting(); }));
 });

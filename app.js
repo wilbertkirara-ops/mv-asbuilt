@@ -4,7 +4,7 @@
    insulators, equipment, stays, earthing, foundation, observations, one photo) is recorded here and
    linked to the DGPS point ID. No project data is built in: lines and support descriptions belong to each project. */
 'use strict';
-var BUILD = '2026-12-01-mv4', APP_NAME = 'WK MV As-Built', KEY = 'wkmv.v1';
+var BUILD = '2026-12-01-mv5', APP_NAME = 'WK MV As-Built', KEY = 'wkmv.v1';
 
 /* ===================================================================== lists */
 var CATS = [
@@ -250,15 +250,6 @@ function parseDesc(desc) {
 function poleClass(r) { return r.material === 'Other' ? (r.otherCls || '') : (r.cls || ''); }
 function poleHeight(r) { return r.material === 'Other' ? (r.otherH || '') : (r.height || ''); }
 function descOf(r) { return r.desc === '__other' ? (r.descOther || '') : (r.desc || ''); }
-function genCode(r) {
-  var p = []; if (r.earthSteel || r.earthWire) p.push('E'); if (r.poles === 2) p.push('H');
-  if (r.stayN) p.push(r.stayN + 'Stay'); if (r.strut) p.push(r.strut + 'Strut'); if (r.flying) p.push(r.flying + 'Fly');
-  var h = poleHeight(r); if (h) p.push(h + 'm');
-  var mt = {Wood: 'wp', Steel: 'sp', Concrete: 'cp'}[r.material]; if (mt) p.push(mt);
-  if (r.cat === 'TFO' && (r.kva || r.kvaOther)) p.push('TRF' + (r.kva === 'Other' ? r.kvaOther : r.kva) + 'kVA');
-  if (r.dofL || r.dofT) p.push('DOF'); if (r.abs) p.push('ABS');
-  return p.join('-');
-}
 
 /* ===================================================================== line & structure UI */
 function fillLineSel() {
@@ -350,7 +341,7 @@ function renderForm() {
     h += inputHTML('f_paint', 'paint', 'Number painted on the pole <em>if any</em>', 'autocapitalize="characters"');
     h += '<div class="field"><span class="lab">Observations</span><div class="opts" data-multi="obs">' + OBS.map(function (o) { return '<button type="button" class="opt" data-v="' + esc(o) + '" aria-pressed="' + (D.obs.indexOf(o) >= 0) + '">' + esc(o) + '</button>'; }).join('') + '</div></div>';
     h += '<div class="field"><label for="f_rem">Remarks</label><textarea id="f_rem" data-in="remarks" rows="2" placeholder="Anything the office must know">' + esc(D.remarks) + '</textarea></div>';
-    h += '<div class="descbox"><small>Support description</small><span id="gdesc">' + esc(descOf(D) || '—') + '</span><small style="margin-top:6px">Survey code</small><span id="gcode">' + esc(genCode(D) || '—') + '</span></div>';
+    h += '<div class="descbox"><small>Support description</small><span id="gdesc">' + esc(descOf(D) || '—') + '</span></div>';
   }
   $('#form').innerHTML = h;
   $('#formcard').style.setProperty('--fc', D.cat ? CAT[D.cat].c : 'var(--ink)');
@@ -422,7 +413,7 @@ function wireForm() {
   each('[data-in]', function (e) { e.oninput = function () { D[e.dataset.in] = e.dataset.in === 'paint' ? e.value.trim().toUpperCase() : e.value; draftChanged(); refreshDesc(); }; }, f);
 }
 function refreshSteps() { each('[data-step-tab]', function (b) { var o = stepState(b.dataset.stepTab); b.className = 'step ' + (o === 'ok' ? 'ok' : o === 'miss' ? 'miss' : ''); b.querySelector('.dot').textContent = o === 'ok' ? '✓' : (STEPS.findIndex(function (s) { return s[0] === b.dataset.stepTab; }) + 1); }, $('#steps')); }
-function refreshDesc() { var a = $('#gdesc'), b = $('#gcode'); if (a) a.textContent = descOf(D) || '—'; if (b) b.textContent = genCode(D) || '—'; }
+function refreshDesc() { var a = $('#gdesc'); if (a) a.textContent = descOf(D) || '—'; }
 function missing(r) {
   var m = [];
   if (!r.lineId) m.push('line'); if (!r.no) m.push('structure number');
@@ -658,7 +649,7 @@ function renderList() {
       return '<div class="rec" style="--c:' + c + '"><img class="thumb" data-ph="' + (r.photos[0] ? r.photos[0].id : '') + '" alt=""><div class="body">' +
         '<div class="tag">' + esc(catT(r) || 'No category') + '</div>' +
         '<div class="id">' + esc(r.no) + ' · DGPS ' + esc(r.dgps || '—') + '</div>' +
-        '<div class="meta">' + esc(descOf(r) || '—') + '<br>' + esc(genCode(r)) + (r.pos ? '<br>E ' + r.pos.x.toFixed(2) + ' N ' + r.pos.y.toFixed(2) + ' ±' + fmtAcc(r.pos.acc) + ' m' : '') + ' · ' + (r.photos.length ? '📷' : 'no photo') + '</div>' +
+        '<div class="meta">' + esc(descOf(r) || '—') + (r.pos ? '<br>E ' + r.pos.x.toFixed(2) + ' N ' + r.pos.y.toFixed(2) + ' ±' + fmtAcc(r.pos.acc) + ' m' : '') + ' · ' + (r.photos.length ? '📷' : 'no photo') + '</div>' +
         iss.map(function (x) { return '<div class="flag ' + (x[0] === 'fix' ? 'bad' : 'warnlvl') + '" style="margin:6px 0 0;padding:5px 8px">' + esc(x[1]) + '</div>'; }).join('') +
         '<div class="tools"><button data-ed="' + r.id + '">Edit</button><button class="del" data-del="' + r.id + '">Delete</button></div></div></div>';
     }).join('');
@@ -767,6 +758,7 @@ function unzip(buf) {
 }
 function csvCell(v) { v = v == null ? '' : String(v); return /[",\n;]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
 function download(blob, name) { var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 5000); }
+function allRecords() { var out = []; S.lines.forEach(function (l) { out = out.concat(sortRecs(lineRecs(l.id))); }); S.records.forEach(function (r) { if (out.indexOf(r) < 0) out.push(r); }); return out; }
 function scopeRecords() {
   var sc = $('#exScope').value, keep = {};
   S.records.forEach(function (r) { if (sc === 'all' || (sc === 'new' && (!r.exportedAt || r.exportedAt < r.updated)) || (sc === 'line' && r.lineId === D.lineId)) keep[r.id] = 1; });
@@ -796,21 +788,25 @@ function qtyRow(r) {
 function photoName(r, p, i) { var l = LINE(r.lineId); return safe(l ? l.name : 'line') + '_' + safe(r.no) + '_DGPS-' + safe(r.dgps || 'NA') + (r.photos.length > 1 ? '_' + safe(p.kind) + '_' + (i + 1) : '') + '.jpg'; }
 function catT(r) { return r.cat && CAT[r.cat] ? CAT[r.cat].t : (r.cat || ''); }
 function lineCond(r) { var l = LINE(r.lineId); return (l && l.cond) || r.conductor || ''; }
+/* one attribute table: the staking CSV and Google Earth carry exactly the same columns */
+function stakeHead() {
+  return ['N°', 'Project', 'District', 'Line', 'Structure Number', 'Number painted', 'DGPS point ID',
+    'Phone X (TM)', 'Phone Y (TM)', 'Phone accuracy (m)', 'Satellite fixes', 'Phone lat', 'Phone lon', 'Position time',
+    'Structure Description', 'Category', 'Pole status', 'Material', 'Height (m)', 'Class', 'Number of poles', 'Assembly (strain: from DGPS angle)', 'Cross-arm', 'Insulators', 'Voltage (kV)'].concat(QTY,
+    ['Line conductor', 'Transformer name', 'MV fuse (A)', 'Earth resistance (ohm)', 'TFO serial', 'TFO make', 'Observations', 'Remarks', 'Photos', 'Photo files', 'Surveyor', 'Created', 'Saved at', 'Record ID']);
+}
+function stakeRow(r, i) {
+  var l = LINE(r.lineId), q = qtyRow(r);
+  var row = [i + 1, S.project.name, S.project.district, l ? l.name : '', r.no, r.paint, r.dgps,
+    r.pos ? r.pos.x.toFixed(3) : '', r.pos ? r.pos.y.toFixed(3) : '', r.pos ? r.pos.acc : '', r.pos ? r.pos.n : '', r.pos ? r.pos.lat.toFixed(8) : '', r.pos ? r.pos.lon.toFixed(8) : '', r.pos ? stampTime(r.pos.time) : '',
+    descOf(r), catT(r), r.status, r.material, poleHeight(r), poleClass(r), r.poles || '', asmOf(r), r.crossarm, r.insul, r.voltage];
+  QTY.forEach(function (k) { row.push(q[k] != null ? q[k] : ''); });
+  row.push(lineCond(r), r.trfName, r.fuseA, r.earthOhm, r.tfoSerial, r.tfoBrand, (r.obs || []).join('; '), r.remarks, r.photos.length, r.photos.map(function (p, j) { return photoName(r, p, j); }).join(' | '), r.agent, r.created ? stampTime(r.created) : '', stampTime(r.updated), r.id);
+  return row.map(function (v) { return v == null ? '' : v; });
+}
 function stakingCSV(rs) {
-  var head = ['N°', 'Project', 'District', 'Line', 'Structure Number', 'Number painted', 'DGPS point ID',
-    'Phone X (TM)', 'Phone Y (TM)', 'Phone accuracy (m)', 'Satellite fixes', 'Phone lat', 'Phone lon',
-    'Structure Description', 'Structure Comment 2 (survey code)', 'Category', 'Pole status', 'Material', 'Height (m)', 'Class', 'Number of poles', 'Assembly (strain: from DGPS angle)', 'Cross-arm', 'Insulators', 'Voltage (kV)'].concat(QTY,
-    ['Line conductor', 'Transformer name', 'MV fuse (A)', 'Earth resistance (ohm)', 'TFO serial', 'TFO make', 'Observations', 'Remarks', 'Photos', 'Photo files', 'Surveyor', 'Saved at', 'Record ID']);
-  var rows = [head.map(csvCell).join(',')];
-  rs.forEach(function (r, i) {
-    var l = LINE(r.lineId), q = qtyRow(r);
-    var row = [i + 1, S.project.name, S.project.district, l ? l.name : '', r.no, r.paint, r.dgps,
-      r.pos ? r.pos.x.toFixed(3) : '', r.pos ? r.pos.y.toFixed(3) : '', r.pos ? r.pos.acc : '', r.pos ? r.pos.n : '', r.pos ? r.pos.lat.toFixed(8) : '', r.pos ? r.pos.lon.toFixed(8) : '',
-      descOf(r), genCode(r), catT(r), r.status, r.material, poleHeight(r), poleClass(r), r.poles || '', asmOf(r), r.crossarm, r.insul, r.voltage];
-    QTY.forEach(function (k) { row.push(q[k] != null ? q[k] : ''); });
-    row.push(lineCond(r), r.trfName, r.fuseA, r.earthOhm, r.tfoSerial, r.tfoBrand, r.obs.join('; '), r.remarks, r.photos.length, r.photos.map(function (p, j) { return photoName(r, p, j); }).join(' | '), r.agent, stampTime(r.updated), r.id);
-    rows.push(row.map(csvCell).join(','));
-  });
+  var rows = [stakeHead().map(csvCell).join(',')];
+  rs.forEach(function (r, i) { rows.push(stakeRow(r, i).map(csvCell).join(',')); });
   return '﻿' + rows.join('\r\n');
 }
 function stampLines(r, p) {
@@ -838,24 +834,27 @@ function kmlDoc(rs, names, prefix) {
   var k = '<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>' + esc((S.project.name || 'WK MV As-Built') + ' · ' + S.agent.name + ' · ' + stampTime().slice(0, 16)) + '</name>';
   CATS.forEach(function (c) { k += '<Style id="' + c.k + '"><IconStyle><color>' + kc(c.c) + '</color><scale>0.9</scale><Icon><href>http://maps.google.com/mapfiles/kml/shapes/placemark_circle.png</href></Icon></IconStyle><LabelStyle><scale>0.75</scale></LabelStyle></Style>'; });
   k += '<Style id="X"><IconStyle><scale>0.9</scale><Icon><href>http://maps.google.com/mapfiles/kml/shapes/placemark_circle.png</href></Icon></IconStyle></Style>';
+  var head = stakeHead(), idx = {}; rs.forEach(function (r, i) { idx[r.id] = i; });
+  k += '<Schema name="wkmv" id="wkmv">' + head.map(function (h, j) { return '<SimpleField type="string" name="f' + j + '"><displayName>' + esc(h) + '</displayName></SimpleField>'; }).join('') + '</Schema>';
+  function mark(r) {
+    var row = stakeRow(r, idx[r.id]);
+    var html = '<table border="1" cellpadding="3" style="border-collapse:collapse;font-family:Arial;font-size:12px">' + head.map(function (h, j) {
+      var v = row[j]; if (v === '' || h === 'Photo files') return ''; return '<tr><td><b>' + esc(h) + '</b></td><td>' + esc(v) + '</td></tr>'; }).join('') + '</table>';
+    if (!r.pos) html = '<p style="color:#b91c1c;font-weight:bold">No phone position: place it with DGPS point ' + esc(r.dgps || '(no ID)') + '</p>' + html;
+    html += r.photos.map(function (p, j) { var n = names[r.id + ':' + j]; return n ? '<br><img src="' + prefix + n + '" width="420">' : ''; }).join('');
+    return '<Placemark><name>' + (r.pos ? '' : '⚠ ') + esc(r.no) + ' / ' + esc(r.dgps || 'NA') + '</name><styleUrl>#' + (r.cat && CAT[r.cat] ? r.cat : 'X') + '</styleUrl><description><![CDATA[' + html + ']]></description>' +
+      '<ExtendedData><SchemaData schemaUrl="#wkmv">' + row.map(function (v, j) { return '<SimpleData name="f' + j + '">' + esc(v) + '</SimpleData>'; }).join('') + '</SchemaData></ExtendedData>' +
+      (r.pos ? '<Point><coordinates>' + r.pos.lon + ',' + r.pos.lat + ',0</coordinates></Point>' : '') + '</Placemark>';
+  }
+  var done = {};
   S.lines.forEach(function (l) {
     var lr = rs.filter(function (r) { return r.lineId === l.id; }); if (!lr.length) return;
-    k += '<Folder><name>' + esc(l.name) + ' (' + lr.length + ')</name>';
-    lr.forEach(function (r) {
-      if (!r.pos) return;
-      var rows = [['Line', l.name], ['Structure', r.no + (r.paint ? ' (painted ' + r.paint + ')' : '')], ['DGPS point ID', r.dgps || '—'],
-        ['Category', catT(r)], ['Support description', descOf(r)], ['Survey code', genCode(r)],
-        ['Pole', [r.status, r.material, poleHeight(r) && poleHeight(r) + ' m', poleClass(r), r.poles && r.poles + ' pole(s)'].filter(Boolean).join(' · ')], ['Assembly', asmOf(r) || 'strain — from the DGPS angle (office)'], ['Cross-arm / insulators', [r.crossarm, r.insul].filter(Boolean).join(' · ')],
-        ['Stays', [r.stayN && r.stayN + ' normal', r.strut && r.strut + ' strut', r.flying && r.flying + ' flying'].filter(Boolean).join(', ') || '—'], ['Earthing', [r.earthSteel && 'steel pole', r.earthWire && 'ground wire'].filter(Boolean).join(', ') || '—'],
-        ['Foundation', r.foundation], ['Line conductor', lineCond(r)], ['Phone position', 'E ' + r.pos.x.toFixed(2) + ' N ' + r.pos.y.toFixed(2) + ' ±' + fmtAcc(r.pos.acc) + ' m'],
-        ['Observations', r.obs.join(', ')], ['Remarks', r.remarks], ['Surveyor', r.agent + ' · ' + stampTime(r.updated)]];
-      if (r.cat === 'TFO') rows.splice(5, 0, ['Transformer', [r.trfName, (r.kva === 'Other' ? r.kvaOther : r.kva) + ' kVA', r.voltage + ' kV', r.tfoSerial && 'S/N ' + r.tfoSerial].filter(Boolean).join(' · ')]);
-      var html = '<table border="1" cellpadding="3" style="border-collapse:collapse;font-family:Arial;font-size:12px">' + rows.map(function (x) { return '<tr><td><b>' + esc(x[0]) + '</b></td><td>' + esc(x[1]) + '</td></tr>'; }).join('') + '</table>';
-      html += r.photos.map(function (p, j) { var n = names[r.id + ':' + j]; return n ? '<br><img src="' + prefix + n + '" width="420">' : ''; }).join('');
-      k += '<Placemark><name>' + esc(r.no) + ' / ' + esc(r.dgps || 'NA') + '</name><styleUrl>#' + (r.cat || 'X') + '</styleUrl><description><![CDATA[' + html + ']]></description><Point><coordinates>' + r.pos.lon + ',' + r.pos.lat + ',0</coordinates></Point></Placemark>';
-    });
+    k += '<Folder><name>' + esc(l.name) + ' (' + lr.length + ')</name><description>' + esc(l.v + ' kV · ' + (l.cond || '')) + '</description>';
+    lr.forEach(function (r) { done[r.id] = 1; k += mark(r); });
     k += '</Folder>';
   });
+  var orphan = rs.filter(function (r) { return !done[r.id]; });
+  if (orphan.length) { k += '<Folder><name>No line (' + orphan.length + ')</name>'; orphan.forEach(function (r) { k += mark(r); }); k += '</Folder>'; }
   return k + '</Document></kml>';
 }
 function collectPhotos(rs, msg) {
@@ -892,13 +891,13 @@ function exportPackage() {
   }).catch(function (e) { st.textContent = 'Export failed: ' + (e && e.message || e) + '. Try one line at a time.'; });
 }
 function exportKMZ() {
-  var rs = scopeRecords(); if (!rs.length) { toast('Nothing to export'); return; }
+  var rs = allRecords(); if (!rs.length) { toast('Nothing to export'); return; }
   var st = $('#exstat'), enc = new TextEncoder();
   collectPhotos(rs, function (m) { st.textContent = m; }).then(function (ph) {
     var files = [{name: 'doc.kml', data: enc.encode(kmlDoc(rs, ph.names, 'files/'))}];
     ph.files.forEach(function (f) { files.push({name: 'files/' + f.name, data: f.data}); });
     download(zipStore(files, 'application/vnd.google-earth.kmz'), exportName('kmz'));
-    st.textContent = 'KMZ exported: ' + rs.length + ' structures, ' + ph.files.length + ' photos.';
+    st.textContent = 'Google Earth KMZ: all ' + rs.length + ' structures on this phone, ' + ph.files.length + ' photos, every field of the staking table.' + (rs.some(function (r) { return !r.pos; }) ? ' Structures without phone position are listed with ⚠ (no point on the map).' : '');
   }).catch(function (e) { st.textContent = 'Export failed: ' + (e && e.message || e); });
 }
 function exportCSV() { var rs = scopeRecords(); if (!rs.length) { toast('Nothing to export'); return; } download(new Blob([stakingCSV(rs)], {type: 'text/csv'}), exportName('csv')); $('#exstat').textContent = 'CSV exported: ' + rs.length + ' structures.'; }

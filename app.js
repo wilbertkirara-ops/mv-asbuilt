@@ -4,7 +4,7 @@
    insulators, equipment, stays, earthing, foundation, observations, one photo) is recorded here and
    linked to the DGPS point ID. No project data is built in: lines and support descriptions belong to each project. */
 'use strict';
-var BUILD = '2026-12-02-mv8b', APP_NAME = 'WK MV As-Built', KEY = 'wkmv.v1';
+var BUILD = '2026-12-02-mv8c', APP_NAME = 'WK MV As-Built', KEY = 'wkmv.v1';
 
 /* ===================================================================== lists */
 var CATS = [
@@ -122,13 +122,38 @@ function LINE(id) { return S.lines.find(function (l) { return l.id === id; }) ||
 function REC(id) { return S.records.find(function (r) { return r.id === id; }) || null; }
 function lineRecs(lid) { return S.records.filter(function (r) { return r.lineId === lid; }); }
 function lineVoltage(lid) { var l = LINE(lid); return l ? String(l.v) : '30'; }
+/* the number part of a structure number, read after the line prefix (prefix EPR-01: EPR-01 → 1, EPR-02 → 2) */
+function numPart(no, pre) {
+  var s = String(no || ''), rest = pre && s.indexOf(pre) === 0 ? s.slice(pre.length) : s;
+  var m = rest.match(/(\d+)\D*$/) || s.match(/(\d+)\D*$/);
+  return m ? +m[1] : null;
+}
+/* next structure number = the highest number of the line + 1, written like it (EPR-01 → EPR-02, GSK-009 → GSK-010).
+   The prefix is never glued in front of a number again (that produced EPR-01002, EPR-011003…). */
 function nextNo(lid) {
-  var l = LINE(lid), pre = l ? (l.prefix || '') : '', mx = 0;
-  lineRecs(lid).forEach(function (r) { var m = String(r.no || '').match(/(\d+)\D*$/); if (m) mx = Math.max(mx, +m[1]); });
-  return pre ? pre + String(mx + 1).padStart(3, '0') : String(mx + 1);
+  var l = LINE(lid), pre = l ? (l.prefix || '') : '', best = null, bk = -1;
+  lineRecs(lid).forEach(function (r) { var k = numPart(r.no, pre); if (k != null && k > bk) { bk = k; best = r.no; } });
+  if (best) { var n = nextId(best); if (n) return n; }
+  if (!pre) return '1';
+  return /\d$/.test(pre) ? pre : pre + '001';
+}
+/* renumber a line in the order the structures were recorded: first number typed by the user, then +1 each */
+function renumberLine(lid) {
+  var l = LINE(lid); if (!l) return;
+  var rs = lineRecs(lid).slice().sort(function (a, b) { return String(a.created).localeCompare(String(b.created)); }); if (!rs.length) return;
+  var pre = l.prefix || '', first = prompt('Renumber the ' + rs.length + ' structures of ' + l.name + ' in the order they were recorded.\nFirst structure number:', /\d$/.test(pre) ? pre : pre + '001');
+  if (first == null) return; first = first.trim().toUpperCase(); if (!/\d\D*$/.test(first)) { alert('The first number must end with digits, e.g. EPR-01'); return; }
+  var nos = [first]; for (var i = 1; i < rs.length; i++) nos.push(nextId(nos[i - 1]));
+  var ch = rs.map(function (r, i) { return r.no === nos[i] ? null : r.no + '  →  ' + nos[i]; }).filter(Boolean);
+  if (!ch.length) { toast('Numbers already in order'); return; }
+  if (!confirm(ch.length + ' structure numbers will change:\n' + ch.slice(0, 8).join('\n') + (ch.length > 8 ? '\n…' : '') + '\n\nThe DGPS point IDs and photos stay linked. Continue?')) return;
+  var t = new Date().toISOString();
+  rs.forEach(function (r, i) { if (r.no !== nos[i]) { r.no = nos[i]; r.updated = t; } });
+  if (!D.id && D.lineId === lid) D.no = nextNo(lid);
+  $('#lineModal').classList.add('hidden'); persist(); renderAll(); syncSoon(); toast(ch.length + ' structures renumbered');
 }
 function recLabel(r) { var l = LINE(r.lineId); return (r.no || '?') + (l ? ' · ' + l.name : ''); }
-function noKey(r) { var m = String(r.no || '').match(/(\d+)\D*$/); return m ? +m[1] : Infinity; }
+function noKey(r) { var k = numPart(r.no, (LINE(r.lineId) || {}).prefix || ''); return k == null ? Infinity : k; }
 function sortRecs(rs) { return rs.slice().sort(function (a, b) { return noKey(a) - noKey(b) || String(a.no).localeCompare(String(b.no)) || String(a.created).localeCompare(String(b.created)); }); }
 /* assembly is not asked in the field: taken from the support description or the category; strain = office, from the DGPS angles */
 function asmOf(r) {
@@ -574,6 +599,7 @@ function openLineModal(id) {
   $('#lm_cond').innerHTML = CONDUCTORS.filter(function (c) { return c !== 'Existing'; }).map(function (c) { return '<option>' + esc(c) + '</option>'; }).join('');
   $('#lm_cond').value = l ? (l.cond || '70/12 ACSR') : '70/12 ACSR';
   $('#lm_del').classList.toggle('hidden', !(l && !lineRecs(l.id).length));
+  $('#lm_renum').classList.toggle('hidden', !(l && lineRecs(l.id).length));
   $('#lineModal').classList.remove('hidden'); setTimeout(function () { $('#lm_name').focus(); }, 50);
 }
 function saveLine() {
@@ -1397,7 +1423,7 @@ function init() {
   $('#capBtn').onclick = startCapture; $('#useBtn').onclick = function () { finishCapture(); };
   $('#lineSel').onchange = function () { if ($('#lineSel').value) changeLine($('#lineSel').value); };
   $('#btnNewLine').onclick = function () { openLineModal(null); }; $('#btnNewLine2').onclick = function () { openLineModal(null); };
-  $('#lm_ok').onclick = saveLine; $('#lm_cancel').onclick = function () { $('#lineModal').classList.add('hidden'); }; $('#lm_del').onclick = deleteLine;
+  $('#lm_ok').onclick = saveLine; $('#lm_cancel').onclick = function () { $('#lineModal').classList.add('hidden'); }; $('#lm_del').onclick = deleteLine; $('#lm_renum').onclick = function () { renumberLine(lineEditing); };
   $('#f_no').oninput = function () { D.no = $('#f_no').value.trim().toUpperCase(); draftChanged(); renderCapWarn(); renderPointMode(); $('#selreq').textContent = D.no ? '✓' : 'required'; $('#selreq').className = D.no ? 'ok' : 'req'; };
   $('#f_dgps').oninput = function () { D.dgps = $('#f_dgps').value.trim().toUpperCase(); draftChanged(); renderCapWarn(); };
   $('#photoIn').onchange = function () { onPhoto($('#photoIn')); };

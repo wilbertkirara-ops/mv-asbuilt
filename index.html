@@ -411,11 +411,13 @@
     <p>A line is one MV line or branch you survey, usually “MV line to transformer …”.</p>
     <div class="field"><label for="lm_name">Line name</label><input id="lm_name" placeholder="e.g. MV Line to TRF Gisoko"></div>
     <div class="grid2">
-      <div class="field"><label for="lm_prefix">Structure number prefix <em>optional</em></label><input id="lm_prefix" placeholder="e.g. GSK-" autocapitalize="characters"></div>
+      <div class="field"><label for="lm_prefix">First structure number <em>or prefix</em></label><input id="lm_prefix" placeholder="e.g. EPR-01 or GSK-" autocapitalize="characters"></div>
       <div class="field"><label for="lm_v">Voltage</label><select id="lm_v"><option value="30">30 kV</option><option value="15">15 kV</option><option value="6.6">6.6 kV</option><option value="11">11 kV</option><option value="33">33 kV</option></select></div>
     </div>
     <div class="field"><label for="lm_cond">Main conductor</label><select id="lm_cond"></select></div>
     <div class="btn-row"><button class="act ghost" id="lm_cancel">Cancel</button><button class="act" id="lm_ok">Save line</button></div>
+    <p class="note" style="margin:0 0 8px">The app then proposes the next numbers by itself: EPR-01, EPR-02, EPR-03… (or GSK-001, GSK-002…).</p>
+    <button class="act ghost hidden" id="lm_renum" style="margin-top:8px">Renumber the structures of this line</button>
     <button class="act danger hidden" id="lm_del" style="margin-top:8px">Delete this line (no structures in it)</button>
   </div>
 </div>

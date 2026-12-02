@@ -4,7 +4,7 @@
    insulators, equipment, stays, earthing, foundation, observations, one photo) is recorded here and
    linked to the DGPS point ID. No project data is built in: lines and support descriptions belong to each project. */
 'use strict';
-var BUILD = '2026-12-02-mv8', APP_NAME = 'WK MV As-Built', KEY = 'wkmv.v1';
+var BUILD = '2026-12-02-mv8b', APP_NAME = 'WK MV As-Built', KEY = 'wkmv.v1';
 
 /* ===================================================================== lists */
 var CATS = [
@@ -22,8 +22,8 @@ function migrateRec(r) { if (r && OLD_CAT[r.cat]) r.cat = OLD_CAT[r.cat]; if (r 
 var CAT = {}; CATS.forEach(function (c) { CAT[c.k] = c; });
 var MATERIALS = ['Wood', 'Steel', 'Concrete', 'Other'];
 var HEIGHTS = {Wood: ['10', '11', '12', '14'], Steel: ['10', '12', '14'], Concrete: ['10', '12', '14']};
-var CLASSES = {Wood: ['S140', 'S190', 'S255'], Steel: ['S800'], Concrete: ['C850', 'C1000', 'C1250']};
-var STAKE_POLES = ['12 S140', '12 S190', '12 S255', '14 S255', '12 S800', '14 S800', '12 C850', '12 C1000', '12 C1250'];
+var CLASSES = {Wood: ['S140', 'S190', 'S255', 'S325'], Steel: ['S800'], Concrete: ['C850', 'C1000', 'C1250']};
+var STAKE_POLES = ['12 S140', '12 S190', '12 S255', '14 S255', '14 S325', '12 S800', '14 S800', '12 C850', '12 C1000', '12 C1250'];
 var CROSSARM = ['None', 'Single steel', 'Double steel', 'Wooden', 'Horizontal (post)'];
 var INSUL = ['Pin', 'Line post', 'Strain (disc / polymer)', 'Pin + strain'];
 var CONDUCTORS = ['70/12 ACSR', '120/20 ACSR', '50/8 ACSR', '35 AAAC', '95 AAAC', '150 AAAC', 'Existing'];
@@ -1149,38 +1149,47 @@ var XL_LINK = ['ABS', '15kV DOF (set of 3)_LINK', '30kV DOF (set of 3)_LINK', '1
 var XL_ASM = ['Susp Str 10kN', '1°-9°dev 10kN', 'Inline str 70kN', '10-60° dev 70kN', '60-90° dev 70kN', 'Term Str 70kN', 'T-off str-str 70kN'];
 function xlCols() {
   var c = [], add = function (h, w, o) { c.push(Object.assign({h: h, w: w}, o || {})); };
-  add('N°', 5, {v: 'n'}); add('Structure Number', 13, {v: 'no'}); add('PHOTO', 22, {v: 'photo'}); add('Station (m)', 9, {f: '0.000'}); add('X Easting', 12, {f: '0.000'}); add('Y Northing', 12, {f: '0.000'});
-  add('Centerline Z', 9, {f: '0.00'}); add('Ahead Span', 8, {f: '0.00'}); add('Line Angle (deg)', 8, {f: '0.0'}); add('Transverse Axis Azimuth (deg)', 10, {f: '0.0'});
-  add('Structure Description', 24, {v: 'desc'}); add('Structure Comment 2', 12); add('Struct Height', 7, {v: 'height'}); add('Embedded Length', 8); add('Auto Structure Group', 10); add('Structure Comment 1', 20, {v: 'c1'});
-  [['Qty', 'TFO Qty'], ['15kV-Size (kVA)', 'TFO 15kV-Size (kVA)'], ['30kV-Size (kVA)', 'TFO 30kV-Size (kVA)']].forEach(function (x) { add(x[0], 7, {g: 'TFO', q: x[1], t: 1}); });
-  ['70/12 ACSR', '120/20 ACSR', 'Shield Wire', 'OPGW'].forEach(function (x) { add(x, 8, {g: 'CONDUCTOR (length ×1.01 for fittings)', cond: x, f: '0.00', t: 1}); });
-  add('TAP OVERHEAD / LINK STR', 8, {q: 'LINK STR', t: 1});
-  [['WOODEN', ['12 S140', '12 S190', '12 S255']], ['STEEL', ['14 S255', '12 S800', '14 S800']], ['CONCRETE', ['12 C850', '12 C1000', '12 C1250']]].forEach(function (s) {
-    s[1].forEach(function (k) { add(k.replace(' ', ''), 6.5, {g: 'POLES', sg: s[0], q: k, t: 1}); });
+  add('N°', 5, {v: 'n'}); add('Structure  Number', 20, {v: 'no'}); add('PHOTO', 21, {v: 'photo'}); add('Station     (m)', 10, {f: '0.000'}); add('X  Easting   (m)', 12, {f: '0.000'}); add('Y  Northing   (m)', 13, {f: '0.000'});
+  add('Centerline Z  Elevation   (m)', 13, {f: '0.00'}); add('Ahead  Span   (m)', 10, {f: '0.000'}); add('Line  Angle   (deg)', 9, {f: '0.0'}); add('Transverse  Axis  Azimuth (deg)', 10, {f: '0.0'});
+  add('Structure  Description', 24, {v: 'desc', al: 'l'}); add('Structure  Comment  2', 30, {al: 'l'}); add('Struct,  Height   (m)', 9, {v: 'above', f: '0.0'}); add('Embedded  Length   (m)', 13, {v: 'embed', f: '0.0'});
+  add('Automatic  Structure  Group  Membership', 13); add('Structure  Comment  1', 12, {v: 'c1'});
+  [['Qty', 'TFO Qty'], ['15kV-Size', 'TFO 15kV-Size (kVA)'], ['30kV- Size', 'TFO 30kV-Size (kVA)']].forEach(function (x, i) { add(x[0], i ? 13 : 6.5, {g: 'TFO', q: x[1], t: 1}); });
+  ['70/12 ACSR', '120/20 ACSR', 'Shield Wire', 'OPGW'].forEach(function (x) { add(x, 13, {g: 'CONDUCTOR SIZE (m line) with length corrected to 1,01% as length of fittings ', cond: x, f: '0.00', t: 1}); });
+  add('LINK STR', 13, {g: ' ', q: 'LINK STR', t: 1});
+  [['WOODEN POLE', ['12 S140', '12 S190', '12 S255', '14 S255', '14 S325']], ['STEEL POLE', ['12 S800', '14 S800']], ['CONCRETE POLE', ['12 C850', '12 C1000', '12 C1250']]].forEach(function (s) {
+    s[1].forEach(function (k) { add(k, 13, {g: s[0], q: k, t: 1}); });
   });
-  XL_ASM.forEach(function (k) { add(k, 8, {g: 'ASSEMBLIES', q: k, t: 1}); });
-  [['H-Poles', 'H-Poles'], ['1P + Xarm', '1P +Xarm']].forEach(function (x) { add(x[0], 7, {g: 'STRUCTURE TYPE', q: x[1], t: 1}); });
-  ['FABS', '15kV DOF', '30kV DOF', '15kV SA', '30kV SA'].forEach(function (k) { add(k, 6.5, {g: 'TRANSFO', q: k, t: 1}); });
-  XL_LINK.forEach(function (k) { add(k.replace('_LINK', '').replace('_Link', ''), 8, {g: 'LINK STRUCTURE', q: k, t: 1}); });
-  [['Earth Steel pole', 'Earth Steel pole'], ['Earth grd wire', 'Earth grd wire']].forEach(function (x) { add(x[0], 7, {g: 'LINE GRDG', q: x[1], t: 1}); });
-  [['Norm', 'Norm stays'], ['Strut (3%)', 'Strut pole (3%)'], ['Flying (1%)', 'Flying (1%)']].forEach(function (x) { add(x[0], 6.5, {g: 'STAYS', q: x[1], t: 1}); });
-  add('SBF', 6, {g: 'FOUNDATION', fd: 'SBF', t: 1}); add('CF', 6, {g: 'FOUNDATION', fd: 'CF', t: 1});
-  add('cnt', 4, {v: 'cnt', hidden: 1});
-  [['DGPS point ID', 12, 'dgps'], ['Category', 14, 'cat'], ['Pole status', 9, 'status'], ['Material', 10, 'material'], ['Phone X (check only)', 12, 'px'], ['Phone Y (check only)', 12, 'py'],
-    ['Phone accuracy (m)', 9, 'acc'], ['Number painted', 10, 'paint'], ['Cross-arm', 12, 'xarm'], ['Insulators', 14, 'insul'], ['Observations', 24, 'obs'], ['Remarks', 28, 'rem'], ['Surveyor', 18, 'agent'], ['Saved', 16, 'saved'], ['Record ID', 18, 'id']]
-    .forEach(function (x) { add(x[0], x[1], {g: 'FIELD APP DATA (phone)', v: x[2]}); });
+  XL_ASM.forEach(function (k) { add(k, 13, {g: 'ASSEMBLIES', q: k, t: 1}); });
+  ['H-Poles', '1P +Xarm'].forEach(function (k) { add(k, 13, {g: 'STRUCTURE TYPE', q: k, t: 1}); });
+  ['FABS', '15kV DOF', '30kV DOF', '15kV SA', '30kV SA'].forEach(function (k) { add(k, 13, {g: 'TRANSFO', q: k, t: 1}); });
+  XL_LINK.forEach(function (k) { add(k, 13, {g: 'LINK STRUCTURE', q: k, t: 1}); });
+  ['Earth Steel pole', 'Earth grd wire'].forEach(function (k) { add(k, 13, {g: 'LINE GRDG', q: k, t: 1}); });
+  [['Norm ', 'Norm stays'], ['Strut pole (3%)', 'Strut pole (3%)'], ['Flying (1%)', 'Flying (1%)']].forEach(function (x) { add(x[0], 13, {g: 'STAYS', q: x[1], t: 1}); });
+  add('FOUNDATION (SBF:Stone Backfilling, CF:Concrete Foundation)', 13, {v: 'found'}); add('FOUNDATION (SBF:Stone Backfilling, CF:Concrete Foundation)', 12.7);
+  add('', 6.5, {v: 'cnt', cnt: 1});
+  [['DGPS point ID', 12, 'dgps'], ['Category', 14, 'cat'], ['Pole status', 9, 'status'], ['Material', 10, 'material'], ['Pole length (m)', 8, 'height'], ['Phone X (check only)', 12, 'px'], ['Phone Y (check only)', 12, 'py'],
+    ['Phone accuracy (m)', 9, 'acc'], ['Number painted', 10, 'paint'], ['Cross-arm', 12, 'xarm'], ['Insulators', 14, 'insul'], ['Office note', 26, 'note'], ['Observations', 24, 'obs'], ['Remarks', 28, 'rem'], ['Surveyor', 18, 'agent'], ['Saved', 16, 'saved'], ['Record ID', 18, 'id']]
+    .forEach(function (x) { add(x[0], x[1], {g: 'FIELD APP DATA (phone)', v: x[2], al: /note|obs|rem/.test(x[2]) ? 'l' : 'c'}); });
   return c;
+}
+/* embedded length and height above ground, as in the approved tables (wood/steel 12 m: 1.8, 14 m: 2.2; concrete 12 m: 2.0) */
+function xlEmbed(r) {
+  var L = +poleHeight(r); if (!L) return '';
+  var t = r.material === 'Concrete' ? {12: 2.0} : {12: 1.8, 14: 2.2};
+  return t[L] != null ? t[L] : '';
 }
 function xlColName(i) { var s = ''; i++; while (i > 0) { var m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; }
 function xlEsc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, ''); }
 function xlStyles() {
   var fills = ['none', 'gray125'], fonts = ['<font><sz val="10"/><name val="Calibri"/><family val="2"/></font>'], xfs = [], idx = {};
-  var FONT = {n: 0, w: 1, b: 2, t: 3};
-  fonts.push('<font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="Calibri"/><family val="2"/></font>', '<font><b/><sz val="10"/><name val="Calibri"/><family val="2"/></font>', '<font><b/><sz val="14"/><color rgb="FF1F4E78"/><name val="Calibri"/><family val="2"/></font>');
+  var FONT = {n: 0, w: 1, b: 2, t: 3, tb: 4, r: 5};
+  fonts[0] = '<font><sz val="11"/><name val="Calibri"/><family val="2"/></font>';
+  fonts.push('<font><b/><sz val="9"/><color rgb="FFFFFFFF"/><name val="Arial"/><family val="2"/></font>', '<font><b/><sz val="11"/><name val="Calibri"/><family val="2"/></font>', '<font><b/><sz val="12"/><name val="Arial"/><family val="2"/></font>',
+    '<font><b/><sz val="9"/><name val="Arial"/><family val="2"/></font>', '<font><b/><sz val="11"/><color rgb="FFFF0000"/><name val="Calibri"/><family val="2"/></font>');
   var FMT = {'': 0, '0': 1, '0.000': 164, '0.00': 165, '0.0': 166};
   function fillId(hex) { if (!hex) return 0; var i = fills.indexOf(hex); if (i < 0) { fills.push(hex); i = fills.length - 1; } return i; }
   function xf(o) { /* o: {fmt, font, fill, border, al} */
-    var k = [o.fmt || '', o.font || 'n', o.fill || '', o.border === 0 ? 0 : 1, o.al || 'c'].join('|');
+    var k = [o.fmt || '', o.font || 'n', o.fill || '', o.border == null ? 1 : o.border, o.al || 'c'].join('|');
     if (idx[k] == null) { idx[k] = xfs.length + 1; xfs.push(o); }
     return idx[k];
   }
@@ -1188,14 +1197,15 @@ function xlStyles() {
     var f = fills.map(function (x) { return x === 'none' || x === 'gray125' ? '<fill><patternFill patternType="' + x + '"/></fill>' : '<fill><patternFill patternType="solid"><fgColor rgb="FF' + x + '"/><bgColor indexed="64"/></patternFill></fill>'; });
     var cx = ['<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'].concat(xfs.map(function (o) {
       var al = o.al === 'l' ? '<alignment vertical="center" wrapText="1"/>' : o.al === 'r' ? '<alignment horizontal="right" vertical="center"/>' : '<alignment horizontal="center" vertical="center" wrapText="1"/>';
-      return '<xf numFmtId="' + FMT[o.fmt || ''] + '" fontId="' + FONT[o.font || 'n'] + '" fillId="' + fillId(o.fill) + '" borderId="' + (o.border === 0 ? 0 : 1) + '" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1">' + al + '</xf>';
+      return '<xf numFmtId="' + FMT[o.fmt || ''] + '" fontId="' + FONT[o.font || 'n'] + '" fillId="' + fillId(o.fill) + '" borderId="' + (o.border == null ? 1 : o.border) + '" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1">' + al + '</xf>';
     }));
     xfs.forEach(function (o) { fillId(o.fill); });
     f = fills.map(function (x) { return x === 'none' || x === 'gray125' ? '<fill><patternFill patternType="' + x + '"/></fill>' : '<fill><patternFill patternType="solid"><fgColor rgb="FF' + x + '"/><bgColor indexed="64"/></patternFill></fill>'; });
     return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
       '<numFmts count="3"><numFmt numFmtId="164" formatCode="0.000"/><numFmt numFmtId="165" formatCode="0.00"/><numFmt numFmtId="166" formatCode="0.0"/></numFmts>' +
       '<fonts count="' + fonts.length + '">' + fonts.join('') + '</fonts><fills count="' + f.length + '">' + f.join('') + '</fills>' +
-      '<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FF808080"/></left><right style="thin"><color rgb="FF808080"/></right><top style="thin"><color rgb="FF808080"/></top><bottom style="thin"><color rgb="FF808080"/></bottom><diagonal/></border></borders>' +
+      '<borders count="3"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color auto="1"/></left><right style="thin"><color auto="1"/></right><top style="thin"><color auto="1"/></top><bottom style="thin"><color auto="1"/></bottom><diagonal/></border>' +
+      '<border><left style="thick"><color auto="1"/></left><right style="thick"><color auto="1"/></right><top style="thick"><color auto="1"/></top><bottom style="thick"><color auto="1"/></bottom><diagonal/></border></borders>' +
       '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="' + cx.length + '">' + cx.join('') + '</cellXfs>' +
       '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
   }
@@ -1214,10 +1224,11 @@ function xlThumb(data, maxW) {
     im.src = url;
   });
 }
-function xlComment1(r) {
+function xlComment1(r) { if (r.cat !== 'TFO') return ''; var k = r.kva === 'Other' ? r.kvaOther : r.kva; return 'TFO' + (k ? '-' + k : ''); }
+function xlNote(r) {
   var c = [];
   if (r.cat === 'TAP') c.push('TAP'); if (r.cat === 'TOFF') c.push('T-OFF'); if (r.cat === 'TERM') c.push('END');
-  if (r.cat === 'TFO') c.push(r.trfName ? (/^\s*TRF/i.test(r.trfName) ? r.trfName : 'TRF ' + r.trfName) : 'TRF');
+  if (r.cat === 'TFO') c.push('TRF' + (r.trfName ? ' ' + r.trfName : ''));
   if (r.cat === 'LINK') c.push('LINK');
   if (r.status === 'Existing') c.push('existing pole');
   var q = qtyRow(r); if (q['Other pole']) c.push('pole: ' + q['Other pole']);
@@ -1242,7 +1253,7 @@ function buildStakingXLSX(rs, progress) {
   function xlSheet(L, si, thumbs) {
     var nm = ('STAKING TABLE_' + L.l.name).replace(/[\[\]:*?\/\\]/g, ' ').slice(0, 31), k = 2; while (usedNames[nm.toUpperCase()]) nm = nm.slice(0, 28) + ' ' + (k++); usedNames[nm.toUpperCase()] = 1;
     var N = cols.length, last = 4 + L.rs.length, rows = [], merges = [], pics = [];
-    var H = ST.xf({font: 'w', fill: '1F4E78'}), T = ST.xf({font: 't', border: 0, al: 'l'});
+    var H = ST.xf({font: 'w', fill: '1F4E78', border: 2}), T = ST.xf({font: 't', border: 0, al: 'l'}), CNT = ST.xf({font: 'r', border: 0}), E0 = ST.xf({border: 0});
     var cell = function (ci, r, v, s) {
       var ref = xlColName(ci) + r;
       if (v === '' || v == null) return '<c r="' + ref + '" s="' + s + '"/>';
@@ -1250,50 +1261,48 @@ function buildStakingXLSX(rs, progress) {
       if (typeof v === 'number' && isFinite(v)) return '<c r="' + ref + '" s="' + s + '"><v>' + v + '</v></c>';
       return '<c r="' + ref + '" s="' + s + '" t="inlineStr"><is><t xml:space="preserve">' + xlEsc(v) + '</t></is></c>';
     };
-    var title = 'AS-BUILT STAKING TABLE — ' + L.l.name + ' — ' + [S.project.name, S.project.district].filter(Boolean).join(', ') + '   (field data: ' + (S.agent.name || '') + ', ' + stampTime().slice(0, 10) + ')';
-    rows.push('<row r="1" ht="24" customHeight="1">' + cell(0, 1, title, T) + '</row>'); merges.push('A1:P1');
+    var title = 'AS-BUILT STAKING TABLE: ' + L.l.name + (S.project.name ? ' (' + S.project.name + ')' : '');
+    rows.push('<row r="1" ht="15.75" customHeight="1">' + cell(0, 1, title, T) + '</row>');
     var r2 = [], r3 = [], r4 = [];
     for (var ci = 0; ci < N; ci++) {
       var c = cols[ci];
-      if (!c.g) { r2.push(cell(ci, 2, c.h, H)); r3.push(cell(ci, 3, '', H)); r4.push(cell(ci, 4, '', H)); merges.push(xlColName(ci) + '2:' + xlColName(ci) + '4'); continue; }
-      r2.push(cell(ci, 2, (ci === 0 || cols[ci - 1].g !== c.g) ? c.g : '', H));
-      if (ci === 0 || cols[ci - 1].g !== c.g) { var e = ci; while (e + 1 < N && cols[e + 1].g === c.g) e++; if (e > ci) merges.push(xlColName(ci) + '2:' + xlColName(e) + '2'); }
-      if (c.sg) {
-        r3.push(cell(ci, 3, cols[ci - 1].sg !== c.sg ? c.sg : '', H)); r4.push(cell(ci, 4, c.h, H));
-        if (cols[ci - 1].sg !== c.sg) { var e2 = ci; while (e2 + 1 < N && cols[e2 + 1].sg === c.sg) e2++; merges.push(xlColName(ci) + '3:' + xlColName(e2) + '3'); }
-      } else { r3.push(cell(ci, 3, c.h, H)); r4.push(cell(ci, 4, '', H)); merges.push(xlColName(ci) + '3:' + xlColName(ci) + '4'); }
+      if (c.cnt) { r2.push(cell(ci, 2, '', E0)); r3.push(cell(ci, 3, '', E0)); r4.push(cell(ci, 4, 'cnt', CNT)); continue; }
+      r4.push(cell(ci, 4, '', E0));
+      if (!c.g) { r2.push(cell(ci, 2, c.h, H)); r3.push(cell(ci, 3, '', H)); merges.push(xlColName(ci) + '2:' + xlColName(ci) + '3'); continue; }
+      var first = ci === 0 || cols[ci - 1].g !== c.g;
+      r2.push(cell(ci, 2, first && c.g.trim() ? c.g : '', H)); r3.push(cell(ci, 3, c.h, H));
+      if (first) { var e = ci; while (e + 1 < N && cols[e + 1].g === c.g) e++; if (e > ci) merges.push(xlColName(ci) + '2:' + xlColName(e) + '2'); }
     }
-    rows.push('<row r="2" ht="20" customHeight="1">' + r2.join('') + '</row>', '<row r="3" ht="22" customHeight="1">' + r3.join('') + '</row>', '<row r="4" ht="62" customHeight="1">' + r4.join('') + '</row>');
+    rows.push('<row r="2" ht="93" customHeight="1">' + r2.join('') + '</row>', '<row r="3" ht="72" customHeight="1">' + r3.join('') + '</row>', '<row r="4" ht="15" customHeight="1">' + r4.join('') + '</row>');
     var condCol = /70\/12/.test(L.l.cond || '') ? '70/12 ACSR' : /120\/20/.test(L.l.cond || '') ? '120/20 ACSR' : '';
     L.rs.forEach(function (r, i) {
-      var rn = 5 + i, q = qtyRow(r), fill = ROWFILL[r.cat] || '', th = thumbs[r.id], ht = th ? Math.round((150 * th.h / th.w + 8) * 0.75) : 18, out = [];
+      var rn = 5 + i, q = qtyRow(r), fill = ROWFILL[r.cat] || '', th = thumbs[r.id], ht = th ? 151.5 : 30, out = [], emb = xlEmbed(r);
       cols.forEach(function (c, ci) {
         var v = '', s;
         if (c.v === 'n') v = i + 1; else if (c.v === 'no') v = r.no; else if (c.v === 'desc') v = descOf(r); else if (c.v === 'height') v = +poleHeight(r) || poleHeight(r);
+        else if (c.v === 'embed') v = emb; else if (c.v === 'above') v = emb !== '' ? Math.round((+poleHeight(r) - emb) * 10) / 10 : ''; else if (c.v === 'found') v = r.foundation || ''; else if (c.v === 'note') v = xlNote(r);
         else if (c.v === 'c1') v = xlComment1(r); else if (c.v === 'cnt') v = 1; else if (c.v === 'photo') v = th ? '' : (r.photos.length ? 'photo' : 'no photo');
         else if (c.v === 'dgps') v = r.dgps; else if (c.v === 'cat') v = catT(r); else if (c.v === 'status') v = r.status; else if (c.v === 'material') v = r.material;
         else if (c.v === 'px') v = r.pos ? Math.round(r.pos.x * 1000) / 1000 : ''; else if (c.v === 'py') v = r.pos ? Math.round(r.pos.y * 1000) / 1000 : ''; else if (c.v === 'acc') v = r.pos ? +r.pos.acc : '';
         else if (c.v === 'paint') v = r.paint; else if (c.v === 'xarm') v = r.crossarm; else if (c.v === 'insul') v = r.insul; else if (c.v === 'obs') v = (r.obs || []).join('; ');
         else if (c.v === 'rem') v = r.remarks; else if (c.v === 'agent') v = r.agent; else if (c.v === 'saved') v = stampTime(r.updated); else if (c.v === 'id') v = r.id;
         else if (c.q) { v = q[c.q]; v = v == null ? '' : (isFinite(+v) && v !== '' ? +v : v); }
-        else if (c.fd) v = q.Foundation === c.fd ? 1 : '';
         else if (c.cond) v = c.cond === condCol ? {f: 'H' + rn} : '';
-        var fmt = c.f || (c.t || c.v === 'n' || c.v === 'cnt' ? '0' : c.v === 'px' || c.v === 'py' ? '0.000' : '');
-        s = ST.xf({fmt: fmt, fill: fill, al: (c.v === 'desc' || c.v === 'c1' || c.v === 'obs' || c.v === 'rem') ? 'l' : 'c', font: c.v === 'no' ? 'b' : 'n'});
+        var fmt = c.f || (c.v === 'px' || c.v === 'py' ? '0.000' : '');
+        s = ST.xf({fmt: fmt, fill: fill, al: c.al || 'c'});
         out.push(cell(ci, rn, v, s));
       });
       rows.push('<row r="' + rn + '" ht="' + ht + '" customHeight="1">' + out.join('') + '</row>');
-      if (th) { media.push(th.data); pics.push({row: rn - 1, img: media.length, w: 150, h: Math.round(150 * th.h / th.w), name: r.no}); }
+      if (th) { var ph = 194, pw = Math.round(ph * th.w / th.h); if (pw > 150) { pw = 150; ph = Math.round(150 * th.h / th.w); } media.push(th.data); pics.push({row: rn - 1, img: media.length, w: pw, h: ph, name: r.no}); }
     });
-    var TT = ST.xf({font: 'b', fill: 'FFD966', fmt: '0'}), TTL = ST.xf({font: 'b', fill: 'FFD966', al: 'l'}), tr = [], bn = cols.findIndex(function (c) { return c.v === 'cnt'; });
+    var TT = ST.xf({font: 'tb', fill: 'FFD966', fmt: '0'}), TTL = ST.xf({font: 'tb', fill: 'FFD966'}), tr = [], bn = cols.findIndex(function (c) { return c.v === 'cnt'; });
     cols.forEach(function (c, ci) {
       var v = '';
       if (ci === 1) v = 'TOTAL'; else if (c.t && L.rs.length) v = {f: 'SUMPRODUCT($' + xlColName(bn) + '$5:$' + xlColName(bn) + '$' + last + ',' + xlColName(ci) + '5:' + xlColName(ci) + last + ')'};
-      else if (c.v === 'cnt') v = {f: 'SUM(' + xlColName(ci) + '5:' + xlColName(ci) + last + ')'};
       tr.push(cell(ci, last + 1, v, ci === 1 ? TTL : TT));
     });
-    rows.push('<row r="' + (last + 1) + '" ht="20" customHeight="1">' + tr.join('') + '</row>');
-    var colsXml = cols.map(function (c, ci) { return '<col min="' + (ci + 1) + '" max="' + (ci + 1) + '" width="' + c.w + '" customWidth="1"' + (c.hidden ? ' hidden="1"' : '') + '/>'; }).join('');
+    rows.push('<row r="' + (last + 1) + '" ht="15.75" customHeight="1">' + tr.join('') + '</row>');
+    var colsXml = cols.map(function (c, ci) { return '<col min="' + (ci + 1) + '" max="' + (ci + 1) + '" width="' + c.w + '" customWidth="1"/>'; }).join('');
     var xml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
       '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:' + xlColName(N - 1) + (last + 1) + '"/>' +
       '<sheetViews><sheetView workbookViewId="0" zoomScale="85" zoomScaleNormal="85"><pane xSplit="3" ySplit="4" topLeftCell="D5" activePane="bottomRight" state="frozen"/><selection pane="topRight"/><selection pane="bottomLeft"/><selection pane="bottomRight" activeCell="D5" sqref="D5"/></sheetView></sheetViews>' +

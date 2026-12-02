@@ -1,5 +1,5 @@
 // WK MV As-Built — offline app shell. Bump CACHE on every release.
-var CACHE = 'wkmv-v8';
+var CACHE = 'wkmv-v8b';
 var ASSETS = ['./', './index.html', './app.js', './manifest.webmanifest',
   './leaflet/leaflet.js', './leaflet/leaflet.css', './leaflet/images/layers.png', './leaflet/images/layers-2x.png',
   './leaflet/images/marker-icon.png', './leaflet/images/marker-icon-2x.png', './leaflet/images/marker-shadow.png',

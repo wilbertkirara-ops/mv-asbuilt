@@ -4,7 +4,7 @@
    insulators, equipment, stays, earthing, foundation, observations, one photo) is recorded here and
    linked to the DGPS point ID. No project data is built in: lines and support descriptions belong to each project. */
 'use strict';
-var BUILD = '2026-12-01-mv7b', APP_NAME = 'WK MV As-Built', KEY = 'wkmv.v1';
+var BUILD = '2026-12-02-mv8', APP_NAME = 'WK MV As-Built', KEY = 'wkmv.v1';
 
 /* ===================================================================== lists */
 var CATS = [
@@ -243,9 +243,10 @@ function renderPos() {
 var pcOpen = false;
 function renderPointMode() {
   var pc = $('#pointcard'); if (!pc) return;
-  pc.classList.toggle('compact', curStep !== 'type' && !pcOpen && !!D.no);
+  pc.classList.toggle('compact', curStep !== 'photo' && !pcOpen && !!D.no);
   var gp = cap ? '<span class="gp" style="color:var(--fair)">GPS ' + cap.fixes.length + '…</span>' : D.pos ? '<span class="gp" style="color:' + gradeColor(grade(D.pos.acc)) + '">✓ ±' + fmtAcc(D.pos.acc) + ' m</span>' : '<span class="gp" style="color:var(--poor)">⚠ no position</span>';
-  $('#pcMini').innerHTML = '<span class="no">' + esc(D.no || '—') + '</span><span class="dg">' + esc(D.dgps || 'no ID') + '</span>' + gp + (D.cat && CAT[D.cat] ? '<span class="ct">' + esc(CAT[D.cat].t) + '</span>' : '');
+  $('#pcMini').innerHTML = (D.photos[0] ? '<img class="pcth" alt="">' : '') + '<span class="no">' + esc(D.no || '—') + '</span><span class="dg">' + esc(D.dgps || 'no ID') + '</span>' + gp + (D.cat && CAT[D.cat] ? '<span class="ct">' + esc(CAT[D.cat].t) + '</span>' : '');
+  var th = $('#pcMini .pcth'); if (th) photoURL(D.photos[0].id).then(function (u) { if (u) th.src = u; });
 }
 
 /* ===================================================================== draft */
@@ -362,11 +363,11 @@ function renderForm() {
     h += '<div class="grid2"><div class="field"><span class="lab">Strut pole</span>' + optsHTML('strut', [0, 1, 2], D.strut).replace('class="opts"', 'class="opts chips5"') + '</div>';
     h += '<div class="field"><span class="lab">Flying stays</span>' + optsHTML('flying', [0, 1, 2], D.flying).replace('class="opts"', 'class="opts chips5"') + '</div></div>';
     h += '<div class="fsec">Earthing</div><div class="tgls">' + tglHTML('earthWire', 'Earth ground wire') + tglHTML('earthSteel', 'Earth on steel pole') + '</div>';
+    h += '<div class="checklist">' + [['photo', D.photos.length ? 'Photo' : 'No photo'], ['type', D.cat && CAT[D.cat] ? CAT[D.cat].t : 'Type'], ['support', descOf(D) || 'Support'], ['pole', poleSum()], ['head', headSum()]].map(function (x) { var ok = stepState(x[0]) === 'ok'; return '<button type="button" class="ckitem' + (ok ? '' : ' no') + '" data-step-go="' + x[0] + '">' + (ok ? '✓ ' : '○ ') + esc(x[1]) + '</button>'; }).join('') +
+      '<button type="button" class="linkbtn" data-step-go="more" style="padding:0;text-align:left">+ Remark / observation</button></div>';
   } else if (st === 'photo') {
     h += '<div id="photobox"></div>';
-    h += '<div class="checklist">' + [['type', D.cat && CAT[D.cat] ? CAT[D.cat].t : 'Type'], ['support', descOf(D) || 'Support'], ['pole', poleSum()], ['head', headSum()], ['stays', staySum()]].map(function (x) { var ok = stepState(x[0]) === 'ok'; return '<span class="' + (ok ? '' : 'no') + '">' + (ok ? '✓ ' : '○ ') + esc(x[1]) + '</span>'; }).join('') +
-      '<button type="button" class="linkbtn" data-step-go="more" style="padding:0;text-align:left">+ Remark / observation</button></div>';
-    h += '<p class="note" style="margin:10px 0 0">One photo of the whole structure: pole, head and stays in the frame.</p>';
+    h += '<p class="note" style="margin:10px 0 0">First thing at the pole: one photo of the whole structure (pole, head and stays in the frame). The GPS starts at the same time.</p>';
   } else if (st === 'more') {
     h += inputHTML('f_paint', 'paint', 'Number painted on the pole <em>if any</em>', 'autocapitalize="characters"');
     h += '<div class="field"><span class="lab">Observations</span><div class="opts" data-multi="obs">' + OBS.map(function (o) { return '<button type="button" class="opt" data-v="' + esc(o) + '" aria-pressed="' + (D.obs.indexOf(o) >= 0) + '">' + esc(o) + '</button>'; }).join('') + '</div></div>';
@@ -377,16 +378,16 @@ function renderForm() {
   $('#formcard').style.setProperty('--fc', D.cat ? CAT[D.cat].c : 'var(--ink)');
   var i = STEPS.findIndex(function (s) { return s[0] === st; });
   $('#stepPrev').disabled = i === 0;
-  var saveStep = st === 'photo' || st === 'more';
+  var saveStep = st === 'stays' || st === 'more';
   $('#stepNext').innerHTML = saveStep ? (D.id ? 'Update ' + esc(D.no) : 'Save' + (nextId(D.no) ? ' · next ' + esc(nextId(D.no)) : '')) + ' ' + IC_OK : 'Next · ' + esc(STEPS[i + 1][1]) + ' ' + IC_NEXT;
   $('#stepNext').classList.toggle('save', saveStep);
   renderPointMode();
   if (st === 'photo') renderPhoto();
   wireForm(); updateReq();
 }
-var STEPS = [['type', 'Type'], ['support', 'Support'], ['pole', 'Pole'], ['head', 'Head'], ['stays', 'Stays'], ['photo', 'Photo'], ['more', 'More']];
-var curStep = 'type', showAllDesc = false;
-var STEP_T = {type: 'What do you see?', support: 'Support (BOQ)', pole: 'Pole', head: 'Head & equipment', stays: 'Stays & earthing', photo: 'Photo', more: 'Remarks'};
+var STEPS = [['photo', 'Photo'], ['type', 'Type'], ['support', 'Support'], ['pole', 'Pole'], ['head', 'Head'], ['stays', 'Stays'], ['more', 'More']];
+var curStep = 'photo', showAllDesc = false;
+var STEP_T = {photo: 'Photo of the structure', type: 'What do you see?', support: 'Support (BOQ)', pole: 'Pole', head: 'Head & equipment', stays: 'Stays & earthing', more: 'Remarks'};
 var TYPE_ORDER = ['INT', 'STR', 'TOFF', 'TERM', 'TFO', 'LINK', 'TAP'];
 var IC_NEXT = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"></path></svg>';
 var IC_OK = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l4 4 10-10"></path></svg>';
@@ -505,7 +506,11 @@ function onPhoto(input) {
   var f = input.files && input.files[0]; if (!f) return;
   resizePhoto(f).then(function (b) {
     if (!b) throw new Error('photo'); var id = 'ph_' + uid();
-    return photoPut(id, b).then(function () { var had = D.photos.length; dropDraftPhotos(); D.photos = [{id: id, kind: 'general', time: new Date().toISOString(), stamped: false}]; draftChanged(); renderPhoto(); toast(had ? 'Photo replaced' : 'Photo added'); });
+    return photoPut(id, b).then(function () {
+      var had = D.photos.length; dropDraftPhotos(); D.photos = [{id: id, kind: 'general', time: new Date().toISOString(), stamped: false}]; draftChanged(); renderPhoto(); toast(had ? 'Photo replaced' : 'Photo added');
+      if (!D.pos && !cap) startCapture();
+      if (curStep === 'photo' && !had && !D.cat) setTimeout(function () { if (curStep === 'photo') goStep('type'); }, 700);
+    });
   }).catch(function () { toast('Could not read the photo'); });
 }
 
@@ -541,12 +546,12 @@ function newDraft(keepCarry) {
   D.dgps = nextId(S.lastDgps) || '';
   if (D.lineId) D.no = nextNo(D.lineId);
   $('#btn_cancel').classList.add('hidden');
-  curStep = 'type'; showAllDesc = false; pcOpen = false;
+  curStep = 'photo'; showAllDesc = false; pcOpen = false;
   draftChanged();
 }
 function editRecord(id) {
   var r = REC(id); if (!r) return;
-  D = clone(r); S.curLine = D.lineId; curStep = 'type'; D._seen = {stays: true, more: true};
+  D = clone(r); S.curLine = D.lineId; curStep = 'photo'; D._seen = {stays: true, more: true};
   $('#btn_cancel').classList.remove('hidden'); pcOpen = false;
   draftChanged(); showTab('capture'); renderCaptureAll(); toast('Editing ' + recLabel(r));
 }
@@ -700,10 +705,32 @@ function renderList() {
         '<div class="tools"><button data-ed="' + r.id + '">Edit</button><button class="del" data-del="' + r.id + '">Delete</button></div></div></div>';
     }).join('');
   });
+  if (S.listView === 'table') html = stakeTableHTML(f, q);
   $('#reclist').innerHTML = html || '<div class="card note">No structure recorded yet.</div>';
+  each('[data-lv]', function (b) { b.setAttribute('aria-pressed', (S.listView || 'list') === b.dataset.lv); });
+  each('tr[data-ed]', function (t) { t.onclick = function () { editRecord(t.dataset.ed); }; }, $('#reclist'));
   each('img[data-ph]', function (im) { if (im.dataset.ph) photoURL(im.dataset.ph).then(function (u) { if (u) im.src = u; }); }, $('#reclist'));
   each('[data-ed]', function (b) { b.onclick = function () { editRecord(b.dataset.ed); }; }, $('#reclist'));
   each('[data-del]', function (b) { b.onclick = function () { deleteRecord(b.dataset.del); }; }, $('#reclist'));
+}
+/* the staking table on the phone: one row per structure, the main columns of the Excel file */
+function stakeTableHTML(f, q) {
+  var out = '';
+  S.lines.filter(function (l) { return !f || l.id === f; }).forEach(function (l) {
+    var rs = sortRecs(lineRecs(l.id)).filter(function (r) { return !q || [r.no, r.paint, r.dgps, descOf(r), r.remarks, r.trfName].join(' ').toLowerCase().indexOf(q) >= 0; });
+    if (!rs.length) return;
+    var tot = {poles: 0, stays: 0, strut: 0, fly: 0, tfo: 0, kva: 0};
+    var body = rs.map(function (r, i) {
+      var qq = qtyRow(r), kva = qq['TFO 15kV-Size (kVA)'] || qq['TFO 30kV-Size (kVA)'] || '';
+      if (r.status === 'New') tot.poles += r.poles || 0; tot.stays += r.stayN || 0; tot.strut += r.strut || 0; tot.fly += r.flying || 0; if (r.cat === 'TFO') { tot.tfo++; tot.kva += +kva || 0; }
+      return '<tr data-ed="' + r.id + '" class="c-' + esc(r.cat || '') + '"><td>' + (i + 1) + '</td><td class="b">' + esc(r.no) + '</td><td>' + esc(r.dgps || '—') + '</td><td class="l">' + esc(descOf(r) || '—') + '</td><td>' + esc(catT(r)) + '</td>' +
+        '<td>' + esc(poleHeight(r)) + '</td><td>' + esc(poleClass(r)) + '</td><td>' + (r.poles || '') + '</td><td class="l">' + esc(asmOf(r) || (r.cat === 'STR' ? 'DGPS angle' : '')) + '</td>' +
+        '<td>' + (r.stayN || '') + '</td><td>' + (r.strut || '') + '</td><td>' + (r.flying || '') + '</td><td>' + (r.earthWire || r.earthSteel ? '✓' : '') + '</td><td>' + esc(kva) + '</td><td>' + esc(r.foundation || '') + '</td><td>' + (r.photos.length ? '📷' : '<b style="color:var(--poor)">—</b>') + '</td></tr>';
+    }).join('');
+    out += '<h2>' + esc(l.name) + ' · ' + rs.length + ' structures</h2><div class="stbl"><table><thead><tr><th>N°</th><th>Structure</th><th>DGPS</th><th>Description</th><th>Type</th><th>H (m)</th><th>Class</th><th>Poles</th><th>Assembly</th><th>Stays</th><th>Strut</th><th>Flying</th><th>Earth</th><th>kVA</th><th>Found.</th><th>Photo</th></tr></thead><tbody>' + body +
+      '</tbody><tfoot><tr><td></td><td class="b">TOTAL</td><td></td><td class="l">' + tot.poles + ' new poles</td><td>' + (tot.tfo ? tot.tfo + ' TFO' : '') + '</td><td></td><td></td><td>' + tot.poles + '</td><td></td><td>' + tot.stays + '</td><td>' + tot.strut + '</td><td>' + tot.fly + '</td><td></td><td>' + (tot.kva || '') + '</td><td></td><td></td></tr></tfoot></table></div>';
+  });
+  return out;
 }
 function renderProject() {
   $('#p_name').value = S.project.name || ''; $('#p_dist').value = S.project.district || ''; $('#p_client').value = S.project.client || ''; $('#p_contr').value = S.project.contractor || '';
@@ -927,11 +954,13 @@ function backupObj(rs, names) {
 function exportPackage() {
   var rs = scopeRecords(); if (!rs.length) { toast('Nothing to export'); return; }
   var st = $('#exstat'), enc = new TextEncoder(); st.textContent = 'Preparing…';
-  collectPhotos(rs, function (m) { st.textContent = m; }).then(function (ph) {
+  var xl = null;
+  buildStakingXLSX(rs, function (m) { st.textContent = m; }).then(function (o) { return o.blob.arrayBuffer(); }).then(function (ab) { xl = new Uint8Array(ab); }).catch(function () {}).then(function () { return collectPhotos(rs, function (m) { st.textContent = m; }); }).then(function (ph) {
     var files = [{name: 'staking.csv', data: enc.encode(stakingCSV(rs))}, {name: 'photos.csv', data: enc.encode(ph.csv)},
       {name: 'Google_Earth.kml', data: enc.encode(kmlDoc(rs, ph.names, 'photos/'))},
       {name: 'backup.wkmv.json', data: enc.encode(JSON.stringify(backupObj(rs, ph.names)))},
-      {name: 'README.txt', data: enc.encode('WK MV As-Built package\r\nProject: ' + S.project.name + '\r\nDistrict: ' + S.project.district + '\r\nSurveyor: ' + S.agent.name + '\r\nExported: ' + stampTime() + '\r\nStructures: ' + rs.length + '\r\n\r\nstaking.csv       one row per structure, by line and structure number, with the staking-table quantity columns. Strain assemblies (in-line / 10-60 / 60-90) are left for the office: compute the line angle from the DGPS points.\r\nphotos.csv        one row per photo\r\nphotos/           one stamped photo per structure\r\nGoogle_Earth.kml  open after extracting the ZIP (photos load from photos/)\r\nbackup.wkmv.json  restore in the app (Export > Restore)\r\n\r\nPhone coordinates are TM Rwanda (ITRF2005). The DGPS point ID links each structure to the DGPS survey, which gives the final coordinates.\r\n')}];
+      {name: 'README.txt', data: enc.encode('WK MV As-Built package\r\nProject: ' + S.project.name + '\r\nDistrict: ' + S.project.district + '\r\nSurveyor: ' + S.agent.name + '\r\nExported: ' + stampTime() + '\r\nStructures: ' + rs.length + '\r\n\r\nStaking_table.xlsx  the WK standard staking table, one sheet per line, with the photos\r\nstaking.csv       one row per structure, by line and structure number, with the staking-table quantity columns. Strain assemblies (in-line / 10-60 / 60-90) are left for the office: compute the line angle from the DGPS points.\r\nphotos.csv        one row per photo\r\nphotos/           one stamped photo per structure\r\nGoogle_Earth.kml  open after extracting the ZIP (photos load from photos/)\r\nbackup.wkmv.json  restore in the app (Export > Restore)\r\n\r\nPhone coordinates are TM Rwanda (ITRF2005). The DGPS point ID links each structure to the DGPS survey, which gives the final coordinates.\r\n')}];
+    if (xl) files.push({name: 'Staking_table.xlsx', data: xl});
     ph.files.forEach(function (f) { files.push({name: 'photos/' + f.name, data: f.data}); });
     download(zipStore(files), exportName('zip')); markExported(rs);
     st.textContent = 'Package exported: ' + rs.length + ' structures, ' + ph.files.length + ' photos. Keep the data on the phone until the supervisor confirms.';
@@ -1112,6 +1141,211 @@ function readSyncParams() {
   S.sync.url = u; S.sync.key = q.get('gkey') || ''; S.sync.auto = true; persist(); toast('Connected to Google Drive'); syncSoon();
 }
 
+/* ===================================================================== Excel staking table (WK standard format) */
+/* Same layout as the approved WK as-built staking table: title row 1, group headers rows 2-4, data from row 5, TOTAL row,
+   one sheet per line, photo in column C. Coordinates, station, span and angle stay empty: they come from the DGPS survey.
+   The field data that has no place in the standard columns follows after column BN (DGPS point ID first). */
+var XL_LINK = ['ABS', '15kV DOF (set of 3)_LINK', '30kV DOF (set of 3)_LINK', '15kV ABS+FUSES', '30kV ABS+FUSES', '15kV AUTO RECL', '30kV AUTO RECL', '15kV LOAD BRK', '30kV LOAD BRK', '15kV SA Mounted on Xarm_Link', '30 kV SA Mounted on Xarm_Link'];
+var XL_ASM = ['Susp Str 10kN', '1°-9°dev 10kN', 'Inline str 70kN', '10-60° dev 70kN', '60-90° dev 70kN', 'Term Str 70kN', 'T-off str-str 70kN'];
+function xlCols() {
+  var c = [], add = function (h, w, o) { c.push(Object.assign({h: h, w: w}, o || {})); };
+  add('N°', 5, {v: 'n'}); add('Structure Number', 13, {v: 'no'}); add('PHOTO', 22, {v: 'photo'}); add('Station (m)', 9, {f: '0.000'}); add('X Easting', 12, {f: '0.000'}); add('Y Northing', 12, {f: '0.000'});
+  add('Centerline Z', 9, {f: '0.00'}); add('Ahead Span', 8, {f: '0.00'}); add('Line Angle (deg)', 8, {f: '0.0'}); add('Transverse Axis Azimuth (deg)', 10, {f: '0.0'});
+  add('Structure Description', 24, {v: 'desc'}); add('Structure Comment 2', 12); add('Struct Height', 7, {v: 'height'}); add('Embedded Length', 8); add('Auto Structure Group', 10); add('Structure Comment 1', 20, {v: 'c1'});
+  [['Qty', 'TFO Qty'], ['15kV-Size (kVA)', 'TFO 15kV-Size (kVA)'], ['30kV-Size (kVA)', 'TFO 30kV-Size (kVA)']].forEach(function (x) { add(x[0], 7, {g: 'TFO', q: x[1], t: 1}); });
+  ['70/12 ACSR', '120/20 ACSR', 'Shield Wire', 'OPGW'].forEach(function (x) { add(x, 8, {g: 'CONDUCTOR (length ×1.01 for fittings)', cond: x, f: '0.00', t: 1}); });
+  add('TAP OVERHEAD / LINK STR', 8, {q: 'LINK STR', t: 1});
+  [['WOODEN', ['12 S140', '12 S190', '12 S255']], ['STEEL', ['14 S255', '12 S800', '14 S800']], ['CONCRETE', ['12 C850', '12 C1000', '12 C1250']]].forEach(function (s) {
+    s[1].forEach(function (k) { add(k.replace(' ', ''), 6.5, {g: 'POLES', sg: s[0], q: k, t: 1}); });
+  });
+  XL_ASM.forEach(function (k) { add(k, 8, {g: 'ASSEMBLIES', q: k, t: 1}); });
+  [['H-Poles', 'H-Poles'], ['1P + Xarm', '1P +Xarm']].forEach(function (x) { add(x[0], 7, {g: 'STRUCTURE TYPE', q: x[1], t: 1}); });
+  ['FABS', '15kV DOF', '30kV DOF', '15kV SA', '30kV SA'].forEach(function (k) { add(k, 6.5, {g: 'TRANSFO', q: k, t: 1}); });
+  XL_LINK.forEach(function (k) { add(k.replace('_LINK', '').replace('_Link', ''), 8, {g: 'LINK STRUCTURE', q: k, t: 1}); });
+  [['Earth Steel pole', 'Earth Steel pole'], ['Earth grd wire', 'Earth grd wire']].forEach(function (x) { add(x[0], 7, {g: 'LINE GRDG', q: x[1], t: 1}); });
+  [['Norm', 'Norm stays'], ['Strut (3%)', 'Strut pole (3%)'], ['Flying (1%)', 'Flying (1%)']].forEach(function (x) { add(x[0], 6.5, {g: 'STAYS', q: x[1], t: 1}); });
+  add('SBF', 6, {g: 'FOUNDATION', fd: 'SBF', t: 1}); add('CF', 6, {g: 'FOUNDATION', fd: 'CF', t: 1});
+  add('cnt', 4, {v: 'cnt', hidden: 1});
+  [['DGPS point ID', 12, 'dgps'], ['Category', 14, 'cat'], ['Pole status', 9, 'status'], ['Material', 10, 'material'], ['Phone X (check only)', 12, 'px'], ['Phone Y (check only)', 12, 'py'],
+    ['Phone accuracy (m)', 9, 'acc'], ['Number painted', 10, 'paint'], ['Cross-arm', 12, 'xarm'], ['Insulators', 14, 'insul'], ['Observations', 24, 'obs'], ['Remarks', 28, 'rem'], ['Surveyor', 18, 'agent'], ['Saved', 16, 'saved'], ['Record ID', 18, 'id']]
+    .forEach(function (x) { add(x[0], x[1], {g: 'FIELD APP DATA (phone)', v: x[2]}); });
+  return c;
+}
+function xlColName(i) { var s = ''; i++; while (i > 0) { var m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; }
+function xlEsc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, ''); }
+function xlStyles() {
+  var fills = ['none', 'gray125'], fonts = ['<font><sz val="10"/><name val="Calibri"/><family val="2"/></font>'], xfs = [], idx = {};
+  var FONT = {n: 0, w: 1, b: 2, t: 3};
+  fonts.push('<font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="Calibri"/><family val="2"/></font>', '<font><b/><sz val="10"/><name val="Calibri"/><family val="2"/></font>', '<font><b/><sz val="14"/><color rgb="FF1F4E78"/><name val="Calibri"/><family val="2"/></font>');
+  var FMT = {'': 0, '0': 1, '0.000': 164, '0.00': 165, '0.0': 166};
+  function fillId(hex) { if (!hex) return 0; var i = fills.indexOf(hex); if (i < 0) { fills.push(hex); i = fills.length - 1; } return i; }
+  function xf(o) { /* o: {fmt, font, fill, border, al} */
+    var k = [o.fmt || '', o.font || 'n', o.fill || '', o.border === 0 ? 0 : 1, o.al || 'c'].join('|');
+    if (idx[k] == null) { idx[k] = xfs.length + 1; xfs.push(o); }
+    return idx[k];
+  }
+  function xml() {
+    var f = fills.map(function (x) { return x === 'none' || x === 'gray125' ? '<fill><patternFill patternType="' + x + '"/></fill>' : '<fill><patternFill patternType="solid"><fgColor rgb="FF' + x + '"/><bgColor indexed="64"/></patternFill></fill>'; });
+    var cx = ['<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'].concat(xfs.map(function (o) {
+      var al = o.al === 'l' ? '<alignment vertical="center" wrapText="1"/>' : o.al === 'r' ? '<alignment horizontal="right" vertical="center"/>' : '<alignment horizontal="center" vertical="center" wrapText="1"/>';
+      return '<xf numFmtId="' + FMT[o.fmt || ''] + '" fontId="' + FONT[o.font || 'n'] + '" fillId="' + fillId(o.fill) + '" borderId="' + (o.border === 0 ? 0 : 1) + '" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1">' + al + '</xf>';
+    }));
+    xfs.forEach(function (o) { fillId(o.fill); });
+    f = fills.map(function (x) { return x === 'none' || x === 'gray125' ? '<fill><patternFill patternType="' + x + '"/></fill>' : '<fill><patternFill patternType="solid"><fgColor rgb="FF' + x + '"/><bgColor indexed="64"/></patternFill></fill>'; });
+    return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+      '<numFmts count="3"><numFmt numFmtId="164" formatCode="0.000"/><numFmt numFmtId="165" formatCode="0.00"/><numFmt numFmtId="166" formatCode="0.0"/></numFmts>' +
+      '<fonts count="' + fonts.length + '">' + fonts.join('') + '</fonts><fills count="' + f.length + '">' + f.join('') + '</fills>' +
+      '<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FF808080"/></left><right style="thin"><color rgb="FF808080"/></right><top style="thin"><color rgb="FF808080"/></top><bottom style="thin"><color rgb="FF808080"/></bottom><diagonal/></border></borders>' +
+      '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="' + cx.length + '">' + cx.join('') + '</cellXfs>' +
+      '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+  }
+  return {xf: xf, xml: xml};
+}
+function xlThumb(data, maxW) {
+  var url = URL.createObjectURL(new Blob([data], {type: 'image/jpeg'}));
+  return new Promise(function (res) {
+    var im = new Image();
+    im.onload = function () {
+      var s = Math.min(1, maxW / im.naturalWidth), c = document.createElement('canvas'); c.width = Math.round(im.naturalWidth * s); c.height = Math.round(im.naturalHeight * s);
+      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+      c.toBlob(function (b) { if (!b) return res(null); b.arrayBuffer().then(function (ab) { res({data: new Uint8Array(ab), w: c.width, h: c.height}); }); }, 'image/jpeg', 0.82);
+    };
+    im.onerror = function () { URL.revokeObjectURL(url); res(null); };
+    im.src = url;
+  });
+}
+function xlComment1(r) {
+  var c = [];
+  if (r.cat === 'TAP') c.push('TAP'); if (r.cat === 'TOFF') c.push('T-OFF'); if (r.cat === 'TERM') c.push('END');
+  if (r.cat === 'TFO') c.push(r.trfName ? (/^\s*TRF/i.test(r.trfName) ? r.trfName : 'TRF ' + r.trfName) : 'TRF');
+  if (r.cat === 'LINK') c.push('LINK');
+  if (r.status === 'Existing') c.push('existing pole');
+  var q = qtyRow(r); if (q['Other pole']) c.push('pole: ' + q['Other pole']);
+  if (r.cat === 'STR' && !asmOf(r)) c.push('strain: assembly from DGPS angle');
+  return c.join(' · ');
+}
+function buildStakingXLSX(rs, progress) {
+  var enc = new TextEncoder(), cols = xlCols(), ST = xlStyles(), media = [], sheets = [], usedNames = {};
+  var byLine = []; S.lines.forEach(function (l) { var lr = sortRecs(rs.filter(function (r) { return r.lineId === l.id; })); if (lr.length) byLine.push({l: l, rs: lr}); });
+  var orphan = rs.filter(function (r) { return !LINE(r.lineId); }); if (orphan.length) byLine.push({l: {name: 'No line', cond: ''}, rs: orphan});
+  var ROWFILL = {TAP: 'DDEBF7', TOFF: 'E2EFDA', TFO: 'FCE4D6'};
+  var chain = Promise.resolve(), nPh = 0, totPh = rs.filter(function (r) { return r.photos.length; }).length;
+  byLine.forEach(function (L, si) {
+    var thumbs = {};
+    L.rs.forEach(function (r) {
+      if (!r.photos.length) return;
+      chain = chain.then(function () { return photoForExport(r, r.photos[0]); }).then(function (b) { return b ? b.arrayBuffer() : null; })
+        .then(function (ab) { return ab ? xlThumb(new Uint8Array(ab), 360) : null; }).then(function (t) { nPh++; if (progress) progress('Excel: photo ' + nPh + ' / ' + totPh); if (t) thumbs[r.id] = t; });
+    });
+    chain = chain.then(function () { sheets.push(xlSheet(L, si, thumbs)); });
+  });
+  function xlSheet(L, si, thumbs) {
+    var nm = ('STAKING TABLE_' + L.l.name).replace(/[\[\]:*?\/\\]/g, ' ').slice(0, 31), k = 2; while (usedNames[nm.toUpperCase()]) nm = nm.slice(0, 28) + ' ' + (k++); usedNames[nm.toUpperCase()] = 1;
+    var N = cols.length, last = 4 + L.rs.length, rows = [], merges = [], pics = [];
+    var H = ST.xf({font: 'w', fill: '1F4E78'}), T = ST.xf({font: 't', border: 0, al: 'l'});
+    var cell = function (ci, r, v, s) {
+      var ref = xlColName(ci) + r;
+      if (v === '' || v == null) return '<c r="' + ref + '" s="' + s + '"/>';
+      if (typeof v === 'object' && v.f) return '<c r="' + ref + '" s="' + s + '"><f>' + xlEsc(v.f) + '</f></c>';
+      if (typeof v === 'number' && isFinite(v)) return '<c r="' + ref + '" s="' + s + '"><v>' + v + '</v></c>';
+      return '<c r="' + ref + '" s="' + s + '" t="inlineStr"><is><t xml:space="preserve">' + xlEsc(v) + '</t></is></c>';
+    };
+    var title = 'AS-BUILT STAKING TABLE — ' + L.l.name + ' — ' + [S.project.name, S.project.district].filter(Boolean).join(', ') + '   (field data: ' + (S.agent.name || '') + ', ' + stampTime().slice(0, 10) + ')';
+    rows.push('<row r="1" ht="24" customHeight="1">' + cell(0, 1, title, T) + '</row>'); merges.push('A1:P1');
+    var r2 = [], r3 = [], r4 = [];
+    for (var ci = 0; ci < N; ci++) {
+      var c = cols[ci];
+      if (!c.g) { r2.push(cell(ci, 2, c.h, H)); r3.push(cell(ci, 3, '', H)); r4.push(cell(ci, 4, '', H)); merges.push(xlColName(ci) + '2:' + xlColName(ci) + '4'); continue; }
+      r2.push(cell(ci, 2, (ci === 0 || cols[ci - 1].g !== c.g) ? c.g : '', H));
+      if (ci === 0 || cols[ci - 1].g !== c.g) { var e = ci; while (e + 1 < N && cols[e + 1].g === c.g) e++; if (e > ci) merges.push(xlColName(ci) + '2:' + xlColName(e) + '2'); }
+      if (c.sg) {
+        r3.push(cell(ci, 3, cols[ci - 1].sg !== c.sg ? c.sg : '', H)); r4.push(cell(ci, 4, c.h, H));
+        if (cols[ci - 1].sg !== c.sg) { var e2 = ci; while (e2 + 1 < N && cols[e2 + 1].sg === c.sg) e2++; merges.push(xlColName(ci) + '3:' + xlColName(e2) + '3'); }
+      } else { r3.push(cell(ci, 3, c.h, H)); r4.push(cell(ci, 4, '', H)); merges.push(xlColName(ci) + '3:' + xlColName(ci) + '4'); }
+    }
+    rows.push('<row r="2" ht="20" customHeight="1">' + r2.join('') + '</row>', '<row r="3" ht="22" customHeight="1">' + r3.join('') + '</row>', '<row r="4" ht="62" customHeight="1">' + r4.join('') + '</row>');
+    var condCol = /70\/12/.test(L.l.cond || '') ? '70/12 ACSR' : /120\/20/.test(L.l.cond || '') ? '120/20 ACSR' : '';
+    L.rs.forEach(function (r, i) {
+      var rn = 5 + i, q = qtyRow(r), fill = ROWFILL[r.cat] || '', th = thumbs[r.id], ht = th ? Math.round((150 * th.h / th.w + 8) * 0.75) : 18, out = [];
+      cols.forEach(function (c, ci) {
+        var v = '', s;
+        if (c.v === 'n') v = i + 1; else if (c.v === 'no') v = r.no; else if (c.v === 'desc') v = descOf(r); else if (c.v === 'height') v = +poleHeight(r) || poleHeight(r);
+        else if (c.v === 'c1') v = xlComment1(r); else if (c.v === 'cnt') v = 1; else if (c.v === 'photo') v = th ? '' : (r.photos.length ? 'photo' : 'no photo');
+        else if (c.v === 'dgps') v = r.dgps; else if (c.v === 'cat') v = catT(r); else if (c.v === 'status') v = r.status; else if (c.v === 'material') v = r.material;
+        else if (c.v === 'px') v = r.pos ? Math.round(r.pos.x * 1000) / 1000 : ''; else if (c.v === 'py') v = r.pos ? Math.round(r.pos.y * 1000) / 1000 : ''; else if (c.v === 'acc') v = r.pos ? +r.pos.acc : '';
+        else if (c.v === 'paint') v = r.paint; else if (c.v === 'xarm') v = r.crossarm; else if (c.v === 'insul') v = r.insul; else if (c.v === 'obs') v = (r.obs || []).join('; ');
+        else if (c.v === 'rem') v = r.remarks; else if (c.v === 'agent') v = r.agent; else if (c.v === 'saved') v = stampTime(r.updated); else if (c.v === 'id') v = r.id;
+        else if (c.q) { v = q[c.q]; v = v == null ? '' : (isFinite(+v) && v !== '' ? +v : v); }
+        else if (c.fd) v = q.Foundation === c.fd ? 1 : '';
+        else if (c.cond) v = c.cond === condCol ? {f: 'H' + rn} : '';
+        var fmt = c.f || (c.t || c.v === 'n' || c.v === 'cnt' ? '0' : c.v === 'px' || c.v === 'py' ? '0.000' : '');
+        s = ST.xf({fmt: fmt, fill: fill, al: (c.v === 'desc' || c.v === 'c1' || c.v === 'obs' || c.v === 'rem') ? 'l' : 'c', font: c.v === 'no' ? 'b' : 'n'});
+        out.push(cell(ci, rn, v, s));
+      });
+      rows.push('<row r="' + rn + '" ht="' + ht + '" customHeight="1">' + out.join('') + '</row>');
+      if (th) { media.push(th.data); pics.push({row: rn - 1, img: media.length, w: 150, h: Math.round(150 * th.h / th.w), name: r.no}); }
+    });
+    var TT = ST.xf({font: 'b', fill: 'FFD966', fmt: '0'}), TTL = ST.xf({font: 'b', fill: 'FFD966', al: 'l'}), tr = [], bn = cols.findIndex(function (c) { return c.v === 'cnt'; });
+    cols.forEach(function (c, ci) {
+      var v = '';
+      if (ci === 1) v = 'TOTAL'; else if (c.t && L.rs.length) v = {f: 'SUMPRODUCT($' + xlColName(bn) + '$5:$' + xlColName(bn) + '$' + last + ',' + xlColName(ci) + '5:' + xlColName(ci) + last + ')'};
+      else if (c.v === 'cnt') v = {f: 'SUM(' + xlColName(ci) + '5:' + xlColName(ci) + last + ')'};
+      tr.push(cell(ci, last + 1, v, ci === 1 ? TTL : TT));
+    });
+    rows.push('<row r="' + (last + 1) + '" ht="20" customHeight="1">' + tr.join('') + '</row>');
+    var colsXml = cols.map(function (c, ci) { return '<col min="' + (ci + 1) + '" max="' + (ci + 1) + '" width="' + c.w + '" customWidth="1"' + (c.hidden ? ' hidden="1"' : '') + '/>'; }).join('');
+    var xml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
+      '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:' + xlColName(N - 1) + (last + 1) + '"/>' +
+      '<sheetViews><sheetView workbookViewId="0" zoomScale="85" zoomScaleNormal="85"><pane xSplit="3" ySplit="4" topLeftCell="D5" activePane="bottomRight" state="frozen"/><selection pane="topRight"/><selection pane="bottomLeft"/><selection pane="bottomRight" activeCell="D5" sqref="D5"/></sheetView></sheetViews>' +
+      '<sheetFormatPr defaultRowHeight="15"/><cols>' + colsXml + '</cols><sheetData>' + rows.join('') + '</sheetData>' +
+      '<mergeCells count="' + merges.length + '">' + merges.map(function (m) { return '<mergeCell ref="' + m + '"/>'; }).join('') + '</mergeCells>' +
+      '<pageMargins left="0.3" right="0.3" top="0.4" bottom="0.4" header="0.2" footer="0.2"/><pageSetup paperSize="8" orientation="landscape" fitToWidth="1" fitToHeight="0"/>' +
+      (pics.length ? '<drawing r:id="rId1"/>' : '') + '</worksheet>';
+    var dr = '';
+    if (pics.length) {
+      dr = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
+        pics.map(function (p, k) {
+          return '<xdr:oneCellAnchor editAs="oneCell"><xdr:from><xdr:col>2</xdr:col><xdr:colOff>' + 4 * 9525 + '</xdr:colOff><xdr:row>' + p.row + '</xdr:row><xdr:rowOff>' + 4 * 9525 + '</xdr:rowOff></xdr:from>' +
+            '<xdr:ext cx="' + p.w * 9525 + '" cy="' + p.h * 9525 + '"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="' + (k + 2) + '" name="Photo ' + xlEsc(p.name) + '"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr>' +
+            '<xdr:blipFill><a:blip r:embed="rId' + (k + 1) + '"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="' + p.w * 9525 + '" cy="' + p.h * 9525 + '"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor>';
+        }).join('') + '</xdr:wsDr>';
+    }
+    return {name: nm, xml: xml, drawing: dr, pics: pics};
+  }
+  return chain.then(function () {
+    var R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships', files = [], X = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+    var ct = X + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpeg" ContentType="image/jpeg"/>' +
+      '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' +
+      '<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>' +
+      sheets.map(function (s, i) { return '<Override PartName="/xl/worksheets/sheet' + (i + 1) + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>' + (s.drawing ? '<Override PartName="/xl/drawings/drawing' + (i + 1) + '.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>' : ''); }).join('') + '</Types>';
+    files.push({name: '[Content_Types].xml', data: enc.encode(ct)});
+    files.push({name: '_rels/.rels', data: enc.encode(X + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="' + R + '/officeDocument" Target="xl/workbook.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>')});
+    files.push({name: 'docProps/core.xml', data: enc.encode(X + '<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>' + xlEsc('As-built staking table — ' + (S.project.name || '')) + '</dc:title><dc:creator>' + xlEsc(APP_NAME + ' · ' + (S.agent.name || '')) + '</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">' + new Date().toISOString().slice(0, 19) + 'Z</dcterms:created></cp:coreProperties>')});
+    files.push({name: 'xl/workbook.xml', data: enc.encode(X + '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="' + R + '"><bookViews><workbookView/></bookViews><sheets>' + sheets.map(function (s, i) { return '<sheet name="' + xlEsc(s.name) + '" sheetId="' + (i + 1) + '" r:id="rId' + (i + 1) + '"/>'; }).join('') + '</sheets><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>')});
+    files.push({name: 'xl/_rels/workbook.xml.rels', data: enc.encode(X + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + sheets.map(function (s, i) { return '<Relationship Id="rId' + (i + 1) + '" Type="' + R + '/worksheet" Target="worksheets/sheet' + (i + 1) + '.xml"/>'; }).join('') + '<Relationship Id="rId' + (sheets.length + 1) + '" Type="' + R + '/styles" Target="styles.xml"/></Relationships>')});
+    files.push({name: 'xl/styles.xml', data: enc.encode(ST.xml())});
+    sheets.forEach(function (s, i) {
+      files.push({name: 'xl/worksheets/sheet' + (i + 1) + '.xml', data: enc.encode(s.xml)});
+      if (!s.drawing) return;
+      files.push({name: 'xl/worksheets/_rels/sheet' + (i + 1) + '.xml.rels', data: enc.encode(X + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="' + R + '/drawing" Target="../drawings/drawing' + (i + 1) + '.xml"/></Relationships>')});
+      files.push({name: 'xl/drawings/drawing' + (i + 1) + '.xml', data: enc.encode(s.drawing)});
+      files.push({name: 'xl/drawings/_rels/drawing' + (i + 1) + '.xml.rels', data: enc.encode(X + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + s.pics.map(function (p, k) { return '<Relationship Id="rId' + (k + 1) + '" Type="' + R + '/image" Target="../media/image' + p.img + '.jpeg"/>'; }).join('') + '</Relationships>')});
+    });
+    media.forEach(function (m, k) { files.push({name: 'xl/media/image' + (k + 1) + '.jpeg', data: m}); });
+    if (!sheets.length) throw new Error('No structure to put in the table');
+    return {blob: zipStore(files, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'), sheets: sheets.length};
+  });
+}
+function exportXLSX() {
+  var rs = allRecords(); if (!rs.length) { toast('Nothing to export'); return; }
+  var st = $('#exstat'), rst = $('#r_xlstat'), msg = function (m) { if (st) st.textContent = m; if (rst) rst.textContent = m; };
+  msg('Preparing the Excel staking table…');
+  buildStakingXLSX(rs, msg).then(function (o) {
+    download(o.blob, exportName('xlsx').replace('WK_MV_', 'WK_MV_Staking_'));
+    msg('Excel staking table: ' + rs.length + ' structures on ' + o.sheets + ' sheet' + (o.sheets > 1 ? 's' : '') + ' (one per line), with the photos. X, Y, Z, station, span and angle come from the DGPS.');
+  }).catch(function (e) { msg('Excel export failed: ' + (e && e.message || e)); });
+}
+
 /* ===================================================================== navigation */
 var curTab = 'capture';
 function closeMenu() { var m = $('#menu'); if (m) m.classList.add('hidden'); }
@@ -1160,9 +1394,11 @@ function init() {
   $('#photoIn').onchange = function () { onPhoto($('#photoIn')); };
   $('#btn_cancel').onclick = cancelEdit;
   $('#stepPrev').onclick = function () { var i = STEPS.findIndex(function (s) { return s[0] === curStep; }); if (i > 0) goStep(STEPS[i - 1][0]); };
-  $('#stepNext').onclick = function () { var i = STEPS.findIndex(function (s) { return s[0] === curStep; }); if (curStep === 'photo' || curStep === 'more') saveStructure(); else goStep(STEPS[i + 1][0]); };
+  $('#stepNext').onclick = function () { var i = STEPS.findIndex(function (s) { return s[0] === curStep; }); if (curStep === 'stays' || curStep === 'more') saveStructure(); else goStep(STEPS[i + 1][0]); };
   function hdr() { document.documentElement.style.setProperty('--hdrh', $('header').offsetHeight + 'px'); } window.addEventListener('resize', hdr); setTimeout(hdr, 100);
   $('#r_line').onchange = renderList; $('#r_search').oninput = renderList;
+  each('[data-lv]', function (b) { b.onclick = function () { S.listView = b.dataset.lv; persistSoon(); renderList(); }; });
+  $('#r_xlsx').onclick = exportXLSX; $('#ex_xlsx').onclick = exportXLSX;
   ['#p_name', '#p_dist', '#p_client', '#p_contr', '#p_catalog'].forEach(function (s) { $(s).onchange = saveProjectFields; });
   $('#btnCatImport').onclick = function () { $('#catIn').click(); }; $('#catIn').onchange = function () { importCatalog($('#catIn')); };
   $('#btnCatReset').onclick = function () { if (!confirm('Replace the list by the default support descriptions?')) return; S.project.catalog = DEFAULT_CATALOG.slice(); persist(); renderProject(); renderForm(); };

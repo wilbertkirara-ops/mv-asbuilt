@@ -368,6 +368,19 @@
   details.card>summary::-webkit-details-marker{display:none}
   .exbtn.main{background:var(--ink);border-color:var(--ink)}
   .credit{padding-bottom:calc(var(--navh) + 100px + var(--safe-b))}
+  .lvbar{display:flex;gap:8px;margin-top:10px;align-items:stretch}.lvbar .opts.seg{display:flex}.lvbar .opts.seg .opt{flex:1}
+  .lvbar button.xlbtn{width:auto;flex:0 0 auto;padding:0 14px;background:#15803d;margin:0}
+  .stbl{overflow-x:auto;background:#fff;border:1px solid var(--line);border-radius:14px;margin-bottom:12px;-webkit-overflow-scrolling:touch}
+  .stbl table{border-collapse:collapse;font-size:13px;white-space:nowrap;min-width:100%}
+  .stbl th{background:#1F4E78;color:#fff;font-weight:800;padding:8px 7px;text-align:center;position:sticky;top:0}
+  .stbl td{padding:8px 7px;border-bottom:1px solid #E5E9EF;text-align:center}
+  .stbl td.l{text-align:left}.stbl td.b{font:700 13.5px var(--mono)}
+  .stbl tbody tr{cursor:pointer}.stbl tbody tr:active{background:#FFF7E6}
+  .stbl tr.c-TAP td{background:#DDEBF7}.stbl tr.c-TOFF td{background:#E2EFDA}.stbl tr.c-TFO td{background:#FCE4D6}
+  .stbl tfoot td{background:#FFD966;font-weight:800}
+  .stbl td:first-child,.stbl th:first-child{position:sticky;left:0;z-index:1}.stbl td:first-child{background:inherit}
+  .pcth{width:38px;height:38px;border-radius:8px;object-fit:cover;flex:0 0 auto;background:#E2E8F0}
+  .ckitem{border:0;background:none;padding:0;text-align:left;font:700 14.5px var(--sans);color:var(--ink)}.ckitem.no{color:var(--fair)}
   #mapcard{margin-bottom:0}
 </style>
 </head>
@@ -490,6 +503,9 @@
         <div class="field" style="margin:0;grid-column:1/-1"><label for="r_line">Line</label><select id="r_line"></select></div>
         <div class="field" style="margin:0;grid-column:1/-1"><label for="r_search">Search</label><input id="r_search" placeholder="Structure, DGPS ID, support, remark"></div>
       </div>
+      <div class="lvbar"><div class="opts seg" style="flex:1"><button type="button" class="opt" data-lv="list" aria-pressed="true">List</button><button type="button" class="opt" data-lv="table" aria-pressed="false">Staking table</button></div>
+        <button type="button" class="act xlbtn" id="r_xlsx">⬇ Excel</button></div>
+      <p class="note" id="r_xlstat" style="margin:6px 0 0"></p>
     </div>
     <div id="reclist"></div>
   </section>
@@ -562,6 +578,7 @@
         <button class="exbtn" id="ex_pkg"><span class="ex-ic" style="background:#0f766e">ZIP</span><span><b>Complete package</b><small>Staking CSV (quantities) + stamped photos + Google Earth + backup</small></span></button>
         <button class="exbtn" id="ex_send"><span class="ex-ic" style="background:#0f172a">SEND</span><span><b>Send file for the supervisor</b><small>Small file with all structures, no photos (.wkmv.json) — WhatsApp it every evening</small></span></button>
         <button class="exbtn" id="ex_kmz"><span class="ex-ic" style="background:#0369a1">KMZ</span><span><b>Google Earth</b><small>All structures on this phone: every staking-table field + the photo</small></span></button>
+        <button class="exbtn" id="ex_xlsx"><span class="ex-ic" style="background:#15803d">XLS</span><span><b>Excel staking table</b><small>WK standard format, one sheet per line, with the photos</small></span></button>
         <button class="exbtn" id="ex_csv"><span class="ex-ic" style="background:#d97706">CSV</span><span><b>Staking CSV only</b><small>One row per structure, by line and number</small></span></button>
         <p class="note" id="exstat" style="margin:0"></p>
       </div>
@@ -602,10 +619,11 @@
       <ol class="note" style="padding-left:18px;margin:0">
         <li><b>DGPS first.</b> Store the point on the receiver at the centre of the pole (H-pole: centre between the poles). Note its point ID.</li>
         <li><b>Line and structure number</b> (proposed automatically, check it). The app warns if another phone already used the same number on the line.</li>
-        <li>Type the <b>DGPS point ID</b> exactly as on the receiver (it goes up by one by itself), then capture the position with the phone at the foot of the pole: it starts by itself when you choose the type, and the phone <b>beeps and vibrates</b> when the position is ready.</li>
+        <li>Type the <b>DGPS point ID</b> exactly as on the receiver (it goes up by one by itself), and stand with the phone at the foot of the pole.</li>
+        <li><b>Photo first</b>: one photo of the whole structure (pole, head and stays in the frame). The GPS starts at the same time and the phone <b>beeps and vibrates</b> when the position is ready.</li>
         <li><b>Type</b>: what you see on the pole (intermediate on pin / post insulators, strain on disc insulators, T-off, terminal, transformer, link). <b>No angle to estimate</b>: the office computes it from the DGPS points.</li>
-        <li><b>Support</b>: tap the description from the BOQ list; material, height, class and number of poles fill in by themselves. Then check <b>Pole</b>, <b>Head</b> (cross-arm, insulators, equipment) and <b>Stays</b>.</li>
-        <li><b>Photo</b>: one photo of the whole structure (pole, head and stays in the frame). <b>Save</b>.</li>
+        <li><b>Support</b>: tap the description from the BOQ list; material, height, class and number of poles fill in by themselves. Then check <b>Pole</b>, <b>Head</b> (cross-arm, insulators, equipment) and <b>Stays</b>, and <b>Save</b>.</li>
+        <li><b>Records › Staking table</b> shows the table on the phone; <b>⬇ Excel</b> makes the WK staking table (.xlsx) with the photos.</li>
         <li>Every evening: <b>Check</b> (fix the red items). With Google Drive connected, the data is already in the Drive (☁ ✓ at the bottom); otherwise <b>Export → Send file</b> on WhatsApp, and the <b>Complete package</b> with Wi-Fi.</li>
       </ol>
     </div>

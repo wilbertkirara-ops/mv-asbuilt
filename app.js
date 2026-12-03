@@ -4,7 +4,7 @@
    insulators, equipment, stays, earthing, foundation, observations, one photo) is recorded here and
    linked to the DGPS point ID. No project data is built in: lines and support descriptions belong to each project. */
 'use strict';
-var BUILD = '2026-12-02-mv8c', APP_NAME = 'WK MV As-Built', KEY = 'wkmv.v1';
+var BUILD = '2026-12-03-mv8d', APP_NAME = 'WK MV As-Built', KEY = 'wkmv.v1';
 
 /* ===================================================================== lists */
 var CATS = [
@@ -50,7 +50,9 @@ function stampTime(iso) { var d = iso ? new Date(iso) : new Date(); return d.get
 function fileStamp() { var d = new Date(); return d.getFullYear() + pad2(d.getMonth() + 1) + pad2(d.getDate()) + '_' + pad2(d.getHours()) + pad2(d.getMinutes()); }
 function safe(s) { return String(s == null ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9\-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40) || 'NA'; }
 function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
-function nextId(v) { var m = String(v || '').match(/^(.*?)(\d+)(\D*)$/); if (!m) return ''; return m[1] + String(+m[2] + 1).padStart(m[2].length, '0') + m[3]; }
+/* +1 on the digits as text: no limit on the length (numbers bigger than 9 007 199 254 740 991 lost precision before) */
+function incDigits(d) { var a = d.split(''), i = a.length - 1; while (i >= 0) { if (a[i] === '9') { a[i] = '0'; i--; } else { a[i] = String(+a[i] + 1); break; } } if (i < 0) a.unshift('1'); return a.join(''); }
+function nextId(v) { var m = String(v || '').match(/^(.*?)(\d+)(\D*)$/); if (!m) return ''; return m[1] + incDigits(m[2]) + m[3]; }
 function clone(o) { return JSON.parse(JSON.stringify(o)); }
 function each(sel, fn, root) { Array.prototype.forEach.call((root || document).querySelectorAll(sel), fn); }
 
@@ -126,34 +128,43 @@ function lineVoltage(lid) { var l = LINE(lid); return l ? String(l.v) : '30'; }
 function numPart(no, pre) {
   var s = String(no || ''), rest = pre && s.indexOf(pre) === 0 ? s.slice(pre.length) : s;
   var m = rest.match(/(\d+)\D*$/) || s.match(/(\d+)\D*$/);
-  return m ? +m[1] : null;
+  return m ? (m[1].replace(/^0+(?=\d)/, '')) : null;
 }
+function cmpDigits(a, b) { return a.length - b.length || (a < b ? -1 : a > b ? 1 : 0); }
 /* next structure number = the highest number of the line + 1, written like it (EPR-01 → EPR-02, GSK-009 → GSK-010).
    The prefix is never glued in front of a number again (that produced EPR-01002, EPR-011003…). */
 function nextNo(lid) {
-  var l = LINE(lid), pre = l ? (l.prefix || '') : '', best = null, bk = -1;
-  lineRecs(lid).forEach(function (r) { var k = numPart(r.no, pre); if (k != null && k > bk) { bk = k; best = r.no; } });
+  var l = LINE(lid), pre = l ? (l.prefix || '') : '', best = null, bk = null;
+  lineRecs(lid).forEach(function (r) { var k = numPart(r.no, pre); if (k != null && (bk == null || cmpDigits(k, bk) > 0)) { bk = k; best = r.no; } });
   if (best) { var n = nextId(best); if (n) return n; }
   if (!pre) return '1';
   return /\d$/.test(pre) ? pre : pre + '001';
 }
+/* lines numbered by the old bug: prefix ending with digits glued before each number (EPR-01002, EPR-011003…) */
+function gluedLines() {
+  return S.lines.filter(function (l) {
+    var pre = l.prefix || ''; if (!/\d$/.test(pre)) return false;
+    return lineRecs(l.id).filter(function (r) { var s = String(r.no || ''); return s.indexOf(pre) === 0 && s !== pre && /^1*\d{3}$/.test(s.slice(pre.length)); }).length >= 2;
+  });
+}
+function checkGlued() { if (!S.agent.name) return; gluedLines().forEach(function (l) { var pre = l.prefix; renumberLine(l.id, pre); }); }
 /* renumber a line in the order the structures were recorded: first number typed by the user, then +1 each */
-function renumberLine(lid) {
+function renumberLine(lid, auto) {
   var l = LINE(lid); if (!l) return;
   var rs = lineRecs(lid).slice().sort(function (a, b) { return String(a.created).localeCompare(String(b.created)); }); if (!rs.length) return;
-  var pre = l.prefix || '', first = prompt('Renumber the ' + rs.length + ' structures of ' + l.name + ' in the order they were recorded.\nFirst structure number:', /\d$/.test(pre) ? pre : pre + '001');
+  var pre = l.prefix || '', first = auto || prompt('Renumber the ' + rs.length + ' structures of ' + l.name + ' in the order they were recorded.\nFirst structure number:', /\d$/.test(pre) ? pre : pre + '001');
   if (first == null) return; first = first.trim().toUpperCase(); if (!/\d\D*$/.test(first)) { alert('The first number must end with digits, e.g. EPR-01'); return; }
   var nos = [first]; for (var i = 1; i < rs.length; i++) nos.push(nextId(nos[i - 1]));
   var ch = rs.map(function (r, i) { return r.no === nos[i] ? null : r.no + '  →  ' + nos[i]; }).filter(Boolean);
   if (!ch.length) { toast('Numbers already in order'); return; }
-  if (!confirm(ch.length + ' structure numbers will change:\n' + ch.slice(0, 8).join('\n') + (ch.length > 8 ? '\n…' : '') + '\n\nThe DGPS point IDs and photos stay linked. Continue?')) return;
+  if (!confirm((auto ? 'The structure numbers of line ' + l.name + ' were made wrongly by an older version of the app (' + rs.slice(1, 3).map(function (r) { return r.no; }).join(', ') + '…).\nThe app can correct them now, in the order they were recorded.\n\n' : '') + ch.length + ' structure numbers will change:\n' + ch.slice(0, 8).join('\n') + (ch.length > 8 ? '\n…' : '') + '\n\nThe DGPS point IDs and photos stay linked. Continue?')) return;
   var t = new Date().toISOString();
   rs.forEach(function (r, i) { if (r.no !== nos[i]) { r.no = nos[i]; r.updated = t; } });
   if (!D.id && D.lineId === lid) D.no = nextNo(lid);
   $('#lineModal').classList.add('hidden'); persist(); renderAll(); syncSoon(); toast(ch.length + ' structures renumbered');
 }
 function recLabel(r) { var l = LINE(r.lineId); return (r.no || '?') + (l ? ' · ' + l.name : ''); }
-function noKey(r) { var k = numPart(r.no, (LINE(r.lineId) || {}).prefix || ''); return k == null ? Infinity : k; }
+function noKey(r) { var k = numPart(r.no, (LINE(r.lineId) || {}).prefix || ''); return k == null ? Infinity : parseFloat(k); }
 function sortRecs(rs) { return rs.slice().sort(function (a, b) { return noKey(a) - noKey(b) || String(a.no).localeCompare(String(b.no)) || String(a.created).localeCompare(String(b.created)); }); }
 /* assembly is not asked in the field: taken from the support description or the category; strain = office, from the DGPS angles */
 function asmOf(r) {
@@ -542,6 +553,7 @@ function onPhoto(input) {
 /* ===================================================================== save / edit / delete */
 function saveStructure() {
   if (!D.lineId || !LINE(D.lineId)) { toast('Create or choose the line first'); return; }
+  if (cap) { if (cap.fixes.length >= 5) finishCapture(); else if (confirm('The GPS position is still being measured (' + cap.fixes.length + ' fixes). Wait for the beep?\n\nOK = wait   ·   Cancel = save without phone position')) return; else { clearInterval(cap.timer); cap = null; renderPos(); } }
   if (!D.no) { toast('Give the structure number'); return; }
   if (!D.cat) { toast('Choose the structure category'); return; }
   if (D.dgps && S.records.some(function (r) { return r.dgps === D.dgps && r.id !== D.id; }) && !confirm('DGPS point ID ' + D.dgps + ' is already used on another structure. Save anyway?')) return;
@@ -1473,6 +1485,7 @@ function init() {
   $('#agentpill').textContent = '👤 ' + (S.agent.name || 'Set surveyor');
   readSyncParams();
   renderAll(); showTab('capture'); startWatch(); saveBadge(); syncSoon();
+  setTimeout(checkGlued, 900);
   if (!S.agent.name) openGate(); else if (!S.lines.length) openLineModal(null);
 }
 idbOpen().then(function (d) { idb = d; if (!d) $('#storagewarn').style.display = 'block'; return restoreState(); }).then(init);
